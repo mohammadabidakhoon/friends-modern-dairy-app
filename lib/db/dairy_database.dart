@@ -1,5 +1,5 @@
-import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
+import 'package:sqflite/sqflite.dart';
 
 class DairyDatabase {
   static final DairyDatabase instance = DairyDatabase._init();
@@ -9,258 +9,163 @@ class DairyDatabase {
 
   Future<Database> get database async {
     if (_database != null) return _database!;
-    _database = await _initDB('friends_modern_dairy_v4.db');
+    _database = await _initDB('friends_modern_dairy_v2.db');
     return _database!;
   }
 
   Future<Database> _initDB(String filePath) async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
-    return await openDatabase(path, version: 1, onCreate: _createDB);
+    return await openDatabase(
+      path,
+      version: 2,
+      onCreate: _createDB,
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await _createFeedTable(db);
+        }
+      },
+    );
   }
 
-  Future _createDB(Database db, int version) async {
+  Future<void> _createFeedTable(Database db) async {
     await db.execute('''
-      CREATE TABLE settings (
-        key TEXT PRIMARY KEY,
-        value TEXT NOT NULL
+      CREATE TABLE IF NOT EXISTS feed_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        date TEXT NOT NULL,
+        brand_name TEXT NOT NULL,
+        feed_grade TEXT NOT NULL,
+        feed_type TEXT NOT NULL,
+        package_size TEXT NOT NULL,
+        quantity_kg REAL NOT NULL,
+        cost_inr REAL NOT NULL,
+        notes TEXT
       )
     ''');
+  }
 
+  Future<void> _createDB(Database db, int version) async {
     await db.execute('''
       CREATE TABLE animals (
-        tag_id TEXT PRIMARY KEY,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tag_id TEXT UNIQUE NOT NULL,
         name TEXT NOT NULL,
         breed TEXT NOT NULL,
         category TEXT NOT NULL,
-        dob TEXT NOT NULL,
-        sire_id TEXT,
-        dam_id TEXT,
+        dob TEXT,
         status TEXT NOT NULL,
-        lactation_no INTEGER DEFAULT 0
-      )
-    ''');
-
-    await db.execute('''
-      CREATE TABLE milk_log (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        date TEXT NOT NULL,
-        shift TEXT NOT NULL,
-        tag_id TEXT NOT NULL,
-        liters REAL NOT NULL,
-        fat REAL,
-        snf REAL,
-        saleable INTEGER NOT NULL DEFAULT 1,
         notes TEXT
       )
     ''');
 
     await db.execute('''
-      CREATE TABLE feed_ration (
+      CREATE TABLE milk_logs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         date TEXT NOT NULL,
-        group_or_tag TEXT NOT NULL,
-        green_fodder_kg REAL DEFAULT 0,
-        dry_fodder_kg REAL DEFAULT 0,
-        concentrate_kg REAL DEFAULT 0,
-        mineral_gm REAL DEFAULT 0,
-        supplement TEXT,
-        cost_inr REAL DEFAULT 0
-      )
-    ''');
-
-    await db.execute('''
-      CREATE TABLE breeding_ai (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        shift TEXT NOT NULL,
         tag_id TEXT NOT NULL,
-        heat_date TEXT,
-        ai_date TEXT NOT NULL,
-        bull_straw_id TEXT NOT NULL,
-        technician TEXT,
-        heat_check_21d TEXT NOT NULL,
-        pd_check_60d TEXT NOT NULL,
-        pd_result TEXT DEFAULT 'Pending',
-        dry_off_220d TEXT NOT NULL,
-        expected_calving_280d TEXT NOT NULL
+        liters REAL NOT NULL,
+        fat_percent REAL,
+        rate_per_liter REAL NOT NULL
       )
     ''');
 
     await db.execute('''
-      CREATE TABLE calving_log (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        mother_tag_id TEXT NOT NULL,
-        calving_date TEXT NOT NULL,
-        calf_tag_id TEXT NOT NULL,
-        calf_gender TEXT NOT NULL,
-        birth_weight_kg REAL,
-        calving_ease TEXT,
-        colostrum_fed INTEGER DEFAULT 1
-      )
-    ''');
-
-    await db.execute('''
-      CREATE TABLE medicine_treatment (
+      CREATE TABLE health_logs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         date TEXT NOT NULL,
         tag_id TEXT NOT NULL,
-        symptoms TEXT NOT NULL,
-        diagnosis TEXT NOT NULL,
+        record_type TEXT NOT NULL,
         medicine_name TEXT NOT NULL,
-        dosage TEXT NOT NULL,
-        cost_inr REAL DEFAULT 0,
-        withdrawal_days INTEGER NOT NULL DEFAULT 0,
-        safe_milk_date TEXT NOT NULL
+        dosage TEXT,
+        vet_name TEXT NOT NULL,
+        next_due_date TEXT,
+        notes TEXT
       )
     ''');
 
     await db.execute('''
-      CREATE TABLE vaccination_deworming (
+      CREATE TABLE transactions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        date_given TEXT NOT NULL,
-        tag_or_batch TEXT NOT NULL,
+        date TEXT NOT NULL,
         type TEXT NOT NULL,
-        product_name TEXT NOT NULL,
-        batch_no TEXT,
-        cost_inr REAL DEFAULT 0,
-        interval_days INTEGER NOT NULL,
-        next_due_date TEXT NOT NULL
+        category TEXT NOT NULL,
+        description TEXT NOT NULL,
+        amount REAL NOT NULL
       )
     ''');
 
-    await db.insert('settings', {'key': 'milk_rate_inr', 'value': '55.0'});
-
-    await db.insert('animals', {
-      'tag_id': 'HF-001',
-      'name': 'Rani',
-      'breed': 'Holstein Friesian',
-      'category': 'Cow',
-      'dob': '2022-04-10',
-      'sire_id': 'HF-BULL-12',
-      'dam_id': 'HF-000',
-      'status': 'Milking',
-      'lactation_no': 2
-    });
-    await db.insert('animals', {
-      'tag_id': 'HF-002',
-      'name': 'Noor',
-      'breed': 'HF Crossbreed',
-      'category': 'Cow',
-      'dob': '2021-08-15',
-      'sire_id': 'HF-BULL-08',
-      'dam_id': 'HF-000',
-      'status': 'Pregnant',
-      'lactation_no': 3
-    });
+    await _createFeedTable(db);
   }
 
-  Future<double> getMilkRate() async {
-    final db = await database;
-    final res = await db.query('settings', where: 'key = ?', whereArgs: ['milk_rate_inr']);
-    if (res.isEmpty) return 55.0;
-    return double.tryParse(res.first['value'].toString()) ?? 55.0;
+  // --- ANIMALS ---
+  Future<int> insertAnimal(Map<String, dynamic> row) async {
+    final db = await instance.database;
+    return await db.insert('animals', row, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
-  Future<void> setMilkRate(double rate) async {
-    final db = await database;
-    await db.insert('settings', {'key': 'milk_rate_inr', 'value': rate.toString()}, conflictAlgorithm: ConflictAlgorithm.replace);
+  Future<List>> getAnimals() async {
+    final db = await instance.database;
+    return await db.query('animals', orderBy: 'id DESC');
   }
 
-  Future<bool> hasActiveWithdrawal(String tagId, String onDate) async {
-    final db = await database;
-    final res = await db.query(
-      'medicine_treatment',
-      where: 'tag_id = ? AND safe_milk_date > ?',
-      whereArgs: [tagId, onDate],
-    );
-    return res.isNotEmpty;
+  Future?> getAnimalByTag(String tagId) async {
+    final db = await instance.database;
+    final res = await db.query('animals', where: 'tag_id = ?', whereArgs: [tagId]);
+    return res.isNotEmpty ? res.first : null;
   }
 
-  Future<Map<String, dynamic>?> getAnimalFullRecord(String tagId) async {
-    final db = await database;
-    final animals = await db.query('animals', where: 'tag_id = ?', whereArgs: [tagId]);
-    if (animals.isEmpty) return null;
-
-    final milk = await db.query('milk_log', where: 'tag_id = ?', whereArgs: [tagId], orderBy: 'id DESC', limit: 5);
-    final ai = await db.query('breeding_ai', where: 'tag_id = ?', whereArgs: [tagId], orderBy: 'id DESC', limit: 3);
-    final meds = await db.query('medicine_treatment', where: 'tag_id = ?', whereArgs: [tagId], orderBy: 'id DESC', limit: 5);
-
-    return {
-      'animal': animals.first,
-      'milk': milk,
-      'ai': ai,
-      'meds': meds,
-    };
+  Future<int> deleteAnimal(int id) async {
+    final db = await instance.database;
+    return await db.delete('animals', where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<Map<String, dynamic>> getDashboardSummary() async {
-    final db = await database;
-    final today = DateTime.now().toIso8601String().substring(0, 10);
-    final nextWeek = DateTime.now().add(const Duration(days: 7)).toIso8601String().substring(0, 10);
-
-    final animals = await db.rawQuery("SELECT COUNT(*) as cnt FROM animals WHERE status != 'Sold'");
-    final milking = await db.rawQuery("SELECT COUNT(*) as cnt FROM animals WHERE status = 'Milking'");
-    final todayMilk = await db.rawQuery("SELECT COALESCE(SUM(liters), 0) as total FROM milk_log WHERE date = ?", [today]);
-    final withdrawals = await db.query('medicine_treatment', where: 'safe_milk_date > ?', whereArgs: [today]);
-    final dueVac = await db.query('vaccination_deworming', where: 'next_due_date <= ?', whereArgs: [nextWeek]);
-    final upcomingCalving = await db.query('breeding_ai', where: "pd_result = 'Positive' AND expected_calving_280d >= ?", whereArgs: [today], orderBy: 'expected_calving_280d ASC', limit: 5);
-
-    return {
-      'total_animals': animals.first['cnt'],
-      'milking_cows': milking.first['cnt'],
-      'today_milk': todayMilk.first['total'],
-      'withdrawals': withdrawals,
-      'due_vac': dueVac,
-      'upcoming_calving': upcomingCalving,
-    };
+  // --- MILK LOGS ---
+  Future<int> insertMilkLog(Map<String, dynamic> row) async {
+    final db = await instance.database;
+    return await db.insert('milk_logs', row);
   }
 
-  /// Calculates P&L metrics for a given start date (YYYY-MM-DD)
-  Future<Map<String, dynamic>> getProfitLossReport(String fromDate) async {
-    final db = await database;
-    final rate = await getMilkRate();
+  Future<List>> getMilkLogs() async {
+    final db = await instance.database;
+    return await db.query('milk_logs', orderBy: 'date DESC, id DESC');
+  }
 
-    final totalMilkRes = await db.rawQuery("SELECT COALESCE(SUM(liters), 0) as total FROM milk_log WHERE date >= ?", [fromDate]);
-    final saleableMilkRes = await db.rawQuery("SELECT COALESCE(SUM(liters), 0) as total FROM milk_log WHERE date >= ? AND saleable = 1", [fromDate]);
-    final discardedMilkRes = await db.rawQuery("SELECT COALESCE(SUM(liters), 0) as total FROM milk_log WHERE date >= ? AND saleable = 0", [fromDate]);
+  // --- HEALTH & MEDICATION ---
+  Future<int> insertHealthLog(Map<String, dynamic> row) async {
+    final db = await instance.database;
+    return await db.insert('health_logs', row);
+  }
 
-    final feedCostRes = await db.rawQuery("SELECT COALESCE(SUM(cost_inr), 0) as total FROM feed_ration WHERE date >= ?", [fromDate]);
-    final medCostRes = await db.rawQuery("SELECT COALESCE(SUM(cost_inr), 0) as total FROM medicine_treatment WHERE date >= ?", [fromDate]);
-    final vacCostRes = await db.rawQuery("SELECT COALESCE(SUM(cost_inr), 0) as total FROM vaccination_deworming WHERE date_given >= ?", [fromDate]);
+  Future<List>> getHealthLogs() async {
+    final db = await instance.database;
+    return await db.query('health_logs', orderBy: 'date DESC, id DESC');
+  }
 
-    final dailyBreakdown = await db.rawQuery('''
-      SELECT m.date,
-             COALESCE(SUM(CASE WHEN m.saleable = 1 THEN m.liters ELSE 0 END), 0) as saleable_liters,
-             COALESCE((SELECT SUM(cost_inr) FROM feed_ration f WHERE f.date = m.date), 0) as feed_cost
-      FROM milk_log m
-      WHERE m.date >= ?
-      GROUP BY m.date
-      ORDER BY m.date DESC
-      LIMIT 15
-    ''', [fromDate]);
+  // --- FEEDING RECORDS ---
+  Future<int> insertFeedLog(Map<String, dynamic> row) async {
+    final db = await instance.database;
+    return await db.insert('feed_logs', row);
+  }
 
-    final double totalMilk = (totalMilkRes.first['total'] as num).toDouble();
-    final double saleableMilk = (saleableMilkRes.first['total'] as num).toDouble();
-    final double discardedMilk = (discardedMilkRes.first['total'] as num).toDouble();
-    final double feedCost = (feedCostRes.first['total'] as num).toDouble();
-    final double medCost = (medCostRes.first['total'] as num).toDouble() + (vacCostRes.first['total'] as num).toDouble();
+  Future<List>> getFeedLogs() async {
+    final db = await instance.database;
+    return await db.query('feed_logs', orderBy: 'date DESC, id DESC');
+  }
 
-    final double revenue = saleableMilk * rate;
-    final double totalExpense = feedCost + medCost;
-    final double netProfit = revenue - totalExpense;
-    final double costPerLiter = totalMilk > 0 ? totalExpense / totalMilk : 0.0;
+  Future<int> deleteFeedLog(int id) async {
+    final db = await instance.database;
+    return await db.delete('feed_logs', where: 'id = ?', whereArgs: [id]);
+  }
 
-    return {
-      'rate': rate,
-      'total_milk': totalMilk,
-      'saleable_milk': saleableMilk,
-      'discarded_milk': discardedMilk,
-      'revenue': revenue,
-      'feed_cost': feedCost,
-      'med_cost': medCost,
-      'total_expense': totalExpense,
-      'net_profit': netProfit,
-      'cost_per_liter': costPerLiter,
-      'daily_breakdown': dailyBreakdown,
-    };
+  // --- P&L TRANSACTIONS ---
+  Future<int> insertTransaction(Map<String, dynamic> row) async {
+    final db = await instance.database;
+    return await db.insert('transactions', row);
+  }
+
+  Future<List>> getTransactions() async {
+    final db = await instance.database;
+    return await db.query('transactions', orderBy: 'date DESC, id DESC');
   }
 }
