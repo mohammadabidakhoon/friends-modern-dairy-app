@@ -27,6 +27,28 @@ jobs:
       - name: Create Android project files
         run: flutter create . --platforms=android --project-name friends_modern_dairy_app
 
+      - name: Update Kotlin plugin version for modern dependencies
+        run: |
+          python3 - <<'EOF'
+          import re, glob
+
+          for path in glob.glob("android/**/settings.gradle*", recursive=True) + glob.glob("android/**/build.gradle*", recursive=True):
+              with open(path, "r") as f:
+                  text = f.read()
+              updated = re.sub(
+                  r'(id\s+["\']org\.jetbrains\.kotlin\.android["\']\s+version\s+["\'])[^"\']+(["\'])',
+                  r'\g<1>1.9.24\2',
+                  text,
+              )
+              updated = re.sub(
+                  r'(ext\.kotlin_version\s*=\s*["\'])[^"\']+(["\'])',
+                  r'\g<1>1.9.24\2',
+                  updated,
+              )
+              with open(path, "w") as f:
+                  f.write(updated)
+          EOF
+
       - name: Enable camera and notification permissions in AndroidManifest.xml
         run: |
           python3 - <<'EOF'
