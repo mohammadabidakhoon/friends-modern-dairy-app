@@ -28,7 +28,7 @@ class FriendsModernDairyApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B4332)),
         useMaterial3: true,
-        cardTheme: CardThemeData(
+        cardTheme: CardTheme(
           elevation: 2,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
@@ -149,9 +149,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     final animal = record['animal'] as Map<String, dynamic>;
-    final milk = record['milk'] as List>;
-    final ai = record['ai'] as List>;
-    final meds = record['meds'] as List>;
+    final milk = (record['milk'] as List?) ?? [];
+    final ai = (record['ai'] as List?) ?? [];
+    final meds = (record['meds'] as List?) ?? [];
 
     showModalBottomSheet(
       context: context,
@@ -221,7 +221,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final db = await DairyDatabase.instance.database;
     final tables = ['animals', 'milk_log', 'feed_ration', 'breeding_ai', 'calving_log', 'medicine_treatment', 'vaccination_deworming'];
     final dir = await getTemporaryDirectory();
-    List<XFile> files = [];
+    final files = <XFile>[];
     for (final t in tables) {
       final rows = await db.query(t);
       if (rows.isEmpty) continue;
@@ -411,7 +411,7 @@ class HerdScreen extends StatefulWidget {
 }
 
 class _HerdScreenState extends State<HerdScreen> {
-  List> _animals = [];
+  var _animals = [];
 
   @override
   void initState() {
@@ -430,10 +430,10 @@ class _HerdScreenState extends State<HerdScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No animals in herd to print QR tags for.')));
       return;
     }
-    await BatchQrPdfService.printOrShareAllEarTags(_animals);
+    await BatchQrPdfService.printOrShareAllEarTags(_animals.cast>());
   }
 
-  Future<void> _deleteAnimal(Map<String, dynamic> animal) async {
+  Future<void> _deleteAnimal(Map animal) async {
     final tagId = (animal['tag_id'] ?? '').toString();
     final name = (animal['name'] ?? tagId).toString();
     final category = (animal['category'] ?? 'Animal').toString();
@@ -443,7 +443,7 @@ class _HerdScreenState extends State<HerdScreen> {
       builder: (ctx) => AlertDialog(
         title: Text('Delete $category?'),
         content: Text(
-          'Are you sure you want to remove "$name" (Tag: $tagId) from the herd list? This will also remove its linked milk, breeding, calving, and health logs.',
+          'Remove "$name" (Tag: $tagId) from the herd list? This will also delete its linked milk, breeding, calving, and health logs.',
         ),
         actions: [
           TextButton(
@@ -592,7 +592,7 @@ class _HerdScreenState extends State<HerdScreen> {
                 if (i == _animals.length) {
                   return const DeveloperFootnoteBanner();
                 }
-                final a = _animals[i];
+                final a = _animals[i] as Map;
                 final isCalf = (a['category'] ?? '').toString().toLowerCase() == 'calf';
                 return Card(
                   margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -645,8 +645,8 @@ class MilkFeedScreen extends StatefulWidget {
 
 class _MilkFeedScreenState extends State<MilkFeedScreen> with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
-  List> _milkLogs = [];
-  List> _feedLogs = [];
+  var _milkLogs = [];
+  var _feedLogs = [];
 
   @override
   void initState() {
@@ -807,7 +807,7 @@ class _MilkFeedScreenState extends State<MilkFeedScreen> with SingleTickerProvid
               if (i == _milkLogs.length) {
                 return const DeveloperFootnoteBanner();
               }
-              final m = _milkLogs[i];
+              final m = _milkLogs[i] as Map;
               final saleable = m['saleable'] == 1;
               return Card(
                 color: saleable ? null : Colors.red.shade50,
@@ -826,7 +826,7 @@ class _MilkFeedScreenState extends State<MilkFeedScreen> with SingleTickerProvid
               if (i == _feedLogs.length) {
                 return const DeveloperFootnoteBanner();
               }
-              final f = _feedLogs[i];
+              final f = _feedLogs[i] as Map;
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 child: ListTile(
@@ -852,8 +852,8 @@ class BreedingCalvingScreen extends StatefulWidget {
 
 class _BreedingCalvingScreenState extends State<BreedingCalvingScreen> with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
-  List> _aiLogs = [];
-  List> _calvingLogs = [];
+  var _aiLogs = [];
+  var _calvingLogs = [];
 
   @override
   void initState() {
@@ -1045,7 +1045,7 @@ class _BreedingCalvingScreenState extends State<BreedingCalvingScreen> with Sing
               if (i == _aiLogs.length) {
                 return const DeveloperFootnoteBanner();
               }
-              final a = _aiLogs[i];
+              final a = _aiLogs[i] as Map;
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: Padding(
@@ -1073,7 +1073,7 @@ class _BreedingCalvingScreenState extends State<BreedingCalvingScreen> with Sing
               if (i == _calvingLogs.length) {
                 return const DeveloperFootnoteBanner();
               }
-              final c = _calvingLogs[i];
+              final c = _calvingLogs[i] as Map;
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: ListTile(
@@ -1099,8 +1099,8 @@ class HealthVacScreen extends StatefulWidget {
 
 class _HealthVacScreenState extends State<HealthVacScreen> with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
-  List> _meds = [];
-  List> _vacs = [];
+  var _meds = [];
+  var _vacs = [];
 
   @override
   void initState() {
@@ -1288,7 +1288,7 @@ class _HealthVacScreenState extends State<HealthVacScreen> with SingleTickerProv
               if (i == _meds.length) {
                 return const DeveloperFootnoteBanner();
               }
-              final m = _meds[i];
+              final m = _meds[i] as Map;
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: ListTile(
@@ -1305,7 +1305,7 @@ class _HealthVacScreenState extends State<HealthVacScreen> with SingleTickerProv
               if (i == _vacs.length) {
                 return const DeveloperFootnoteBanner();
               }
-              final v = _vacs[i];
+              final v = _vacs[i] as Map;
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: ListTile(
@@ -1382,7 +1382,7 @@ class _ProfitLossScreenState extends State<ProfitLossScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final netProfit = (_report?['net_profit'] ?? 0.0) as double;
+    final netProfit = ((_report?['net_profit'] ?? 0.0) as num).toDouble();
     final isProfit = netProfit >= 0;
 
     return Scaffold(
@@ -1433,7 +1433,7 @@ class _ProfitLossScreenState extends State<ProfitLossScreen> {
                         style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: isProfit ? Colors.green.shade900 : Colors.red.shade900),
                       ),
                       const SizedBox(height: 4),
-                      Text('Milk Rate: ₹${_report!['rate']}/L | Production Cost: ₹${(_report!['cost_per_liter'] as double).toStringAsFixed(1)}/L', style: const TextStyle(fontSize: 12)),
+                      Text('Milk Rate: ₹${_report!['rate']}/L | Production Cost: ₹${(_report!['cost_per_liter'] as num).toDouble().toStringAsFixed(1)}/L', style: const TextStyle(fontSize: 12)),
                     ],
                   ),
                 ),
@@ -1445,19 +1445,19 @@ class _ProfitLossScreenState extends State<ProfitLossScreen> {
                         leading: const Icon(Icons.water_drop, color: Colors.blue),
                         title: const Text('Saleable Milk Revenue'),
                         subtitle: Text('${_report!['saleable_milk']} L sold (${_report!['discarded_milk']} L blocked due to withdrawal)'),
-                        trailing: Text('+ ₹${(_report!['revenue'] as double).toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green, fontSize: 15)),
+                        trailing: Text('+ ₹${(_report!['revenue'] as num).toDouble().toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green, fontSize: 15)),
                       ),
                       const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.grass, color: Colors.orange),
                         title: const Text('Feed & Ration Cost'),
-                        trailing: Text('- ₹${(_report!['feed_cost'] as double).toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 15)),
+                        trailing: Text('- ₹${(_report!['feed_cost'] as num).toDouble().toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 15)),
                       ),
                       const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.medical_services, color: Colors.purple),
                         title: const Text('Medicine, Vaccine & Deworming Cost'),
-                        trailing: Text('- ₹${(_report!['med_cost'] as double).toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 15)),
+                        trailing: Text('- ₹${(_report!['med_cost'] as num).toDouble().toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 15)),
                       ),
                     ],
                   ),
@@ -1469,7 +1469,7 @@ class _ProfitLossScreenState extends State<ProfitLossScreen> {
                   const Card(child: ListTile(title: Text('No milk/feed records in this date range yet.')))
                 else
                   ...(_report!['daily_breakdown'] as List).map((row) {
-                    final double rev = (row['saleable_liters'] as num).toDouble() * (_report!['rate'] as double);
+                    final double rev = (row['saleable_liters'] as num).toDouble() * (_report!['rate'] as num).toDouble();
                     final double feed = (row['feed_cost'] as num).toDouble();
                     final double diff = rev - feed;
                     return Card(
