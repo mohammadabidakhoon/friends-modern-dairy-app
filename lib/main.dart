@@ -1,13 +1,17 @@
-import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:csv/csv.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'db/dairy_database.dart';
-
-const String kDeveloperName = 'Mohammad Abid Akhoon';
-const String kConcernedVet = 'Dr. Mohammad Abid Akhoon';
+import 'widgets/qr_scanner_widgets.dart';
+import 'services/batch_qr_pdf_service.dart';
+import 'services/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await FarmNotificationService.instance.init();
   runApp(const FriendsModernDairyApp());
 }
 
@@ -17,463 +21,600 @@ class FriendsModernDairyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Friends Modern Dairy Farming',
+      title: 'Friends Modern Dairy',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1B4332)),
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF14532D),
-          primary: const Color(0xFF14532D),
-          secondary: const Color(0xFFD97706),
-          surface: const Color(0xFFF6FAF7),
-        ),
-        fontFamily: 'Roboto',
-        cardTheme: CardThemeData(
-          elevation: 4,
-          shadowColor: const Color(0xFF14532D).withOpacity(0.14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: Colors.green.shade200),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: Colors.green.shade200),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFF14532D), width: 1.8),
-          ),
-        ),
       ),
-      home: const MainNavigationShell(),
+      home: const MainNavigationScreen(),
     );
   }
 }
 
-class FancyGradientButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-  final List<Color> colors;
-  final bool compact;
-
-  const FancyGradientButton({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-    this.colors = const [Color(0xFF15803D), Color(0xFF0F3D22)],
-    this.compact = false,
-  });
+class MainNavigationScreen extends StatefulWidget {
+  const MainNavigationScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: colors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: colors.first.withOpacity(0.35),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(30),
-          onTap: onPressed,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 14 : 20,
-              vertical: compact ? 10 : 13,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, color: Colors.white, size: compact ? 18 : 20),
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: compact ? 13 : 14.5,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
 
-class FarmScreenBackground extends StatelessWidget {
-  final Widget child;
-  final List<Color> gradientColors;
-
-  const FarmScreenBackground({
-    super.key,
-    required this.child,
-    this.gradientColors = const [
-      Color(0xFFE6F4EA),
-      Color(0xFFF6FAF7),
-      Color(0xFFFFFBEB),
-    ],
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: gradientColors,
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            top: -45,
-            right: -35,
-            child: Container(
-              width: 170,
-              height: 170,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF16A34A).withOpacity(0.08),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 40,
-            left: -50,
-            child: Container(
-              width: 190,
-              height: 190,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFFD97706).withOpacity(0.07),
-              ),
-            ),
-          ),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-class MainNavigationShell extends StatefulWidget {
-  const MainNavigationShell({super.key});
-
-  @override
-  State<MainNavigationShell> createState() => _MainNavigationShellState();
-}
-
-class _MainNavigationShellState extends State<MainNavigationShell> {
+class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _selectedIndex = 0;
 
-  void _showDeveloperInfo() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Row(
-          children: [
-            Icon(Icons.verified_rounded, color: Color(0xFF15803D), size: 28),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Friends Modern Dairy',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-              ),
-            ),
-          ],
-        ),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Smart Offline Dairy Herd, Milk, Feed & Veterinary Management System — Srinagar, Kashmir.',
-              style: TextStyle(fontSize: 13.5, height: 1.4),
-            ),
-            Divider(height: 22),
-            Text('Developer:', style: TextStyle(fontSize: 12, color: Colors.black54)),
-            Text(
-              kDeveloperName,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF14532D),
-              ),
-            ),
-            SizedBox(height: 10),
-            Text('Concerned Doctor / Vet:', style: TextStyle(fontSize: 12, color: Colors.black54)),
-            Text(
-              kConcernedVet,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFFB45309),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          FancyGradientButton(
-            label: 'Close',
-            icon: Icons.check_circle_outline,
-            compact: true,
-            onPressed: () => Navigator.pop(ctx),
-          ),
-        ],
-      ),
-    );
-  }
+  final List<Widget> _pages = const [
+    DashboardScreen(),
+    HerdScreen(),
+    MilkFeedScreen(),
+    BreedingCalvingScreen(),
+    HealthVacScreen(),
+    ProfitLossScreen(),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      DashboardTab(onNavigate: (i) => setState(() => _selectedIndex = i)),
-      const HerdTab(),
-      const MilkTab(),
-      const FeedTab(),
-      const HealthTab(),
-      const FinanceTab(),
-    ];
-
     return Scaffold(
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(68),
-        child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFF0F3D22), Color(0xFF166534), Color(0xFF15803D)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black26,
-                blurRadius: 8,
-                offset: Offset(0, 3),
-              ),
-            ],
-          ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.16),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(Icons.agriculture_rounded, color: Colors.amberAccent, size: 26),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'Friends Modern Dairy',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 17,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                        Text(
-                          'Dev: $kDeveloperName',
-                          style: TextStyle(
-                            color: Color(0xFFDCFCE7),
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Developer & Vet Info',
-                    icon: const Icon(Icons.info_outline_rounded, color: Colors.white),
-                    onPressed: _showDeveloperInfo,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-      body: pages[_selectedIndex],
+      body: _pages[_selectedIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
-        height: 68,
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFDCFCE7),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard_rounded, color: Color(0xFF14532D)),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.pets_outlined),
-            selectedIcon: Icon(Icons.pets_rounded, color: Color(0xFF14532D)),
-            label: 'Herd',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.water_drop_outlined),
-            selectedIcon: Icon(Icons.water_drop_rounded, color: Color(0xFF0284C7)),
-            label: 'Milk',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.grass_outlined),
-            selectedIcon: Icon(Icons.grass_rounded, color: Color(0xFFB45309)),
-            label: 'Feed',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.medical_services_outlined),
-            selectedIcon: Icon(Icons.medical_services_rounded, color: Color(0xFFDC2626)),
-            label: 'Vet/Med',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            selectedIcon: Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF14532D)),
-            label: 'P&L',
-          ),
+          NavigationDestination(icon: Icon(Icons.dashboard), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.pets), label: 'Herd'),
+          NavigationDestination(icon: Icon(Icons.water_drop), label: 'Milk/Feed'),
+          NavigationDestination(icon: Icon(Icons.favorite), label: 'AI/Calv'),
+          NavigationDestination(icon: Icon(Icons.medical_services), label: 'Health'),
+          NavigationDestination(icon: Icon(Icons.currency_rupee), label: 'P&L'),
         ],
       ),
     );
   }
 }
 
-class DashboardTab extends StatefulWidget {
-  final ValueChanged<int> onNavigate;
-  const DashboardTab({super.key, required this.onNavigate});
-
+// 1. DASHBOARD SCREEN
+class DashboardScreen extends StatefulWidget {
+  const DashboardScreen({super.key});
   @override
-  State<DashboardTab> createState() => _DashboardTabState();
+  State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardTabState extends State<DashboardTab> {
-  int _totalAnimals = 0;
-  double _todayMilk = 0;
-  double _todayFeedKg = 0;
-  double _netProfit = 0;
+class _DashboardScreenState extends State<DashboardScreen> {
+  Map<String, dynamic>? _summary;
 
   @override
   void initState() {
     super.initState();
-    _loadStats();
+    _load();
   }
 
-  Future<void> _loadStats() async {
-    final db = DairyDatabase.instance;
-    final animals = await db.getAnimals();
-    final milk = await db.getMilkLogs();
-    final feeds = await db.getFeedLogs();
-    final txns = await db.getTransactions();
+  Future<void> _load() async {
+    final data = await DairyDatabase.instance.getDashboardSummary();
+    if (mounted) setState(() => _summary = data);
+  }
 
-    final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    double milkSum = 0;
-    for (final m in milk) {
-      if (m['date'] == todayStr) milkSum += (m['liters'] as num).toDouble();
+  Future<void> _scanAndLookupCow() async {
+    final tagId = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const QrTagScannerPage(title: 'Scan Ear-Tag for Cow Profile')),
+    );
+    if (tagId == null || tagId.isEmpty || !mounted) return;
+
+    final record = await DairyDatabase.instance.getAnimalFullRecord(tagId);
+    if (!mounted) return;
+
+    if (record == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No animal registered with Tag ID "$tagId". Add it in the Herd tab.')),
+      );
+      return;
     }
 
-    double feedSum = 0;
-    for (final f in feeds) {
-      if (f['date'] == todayStr) feedSum += (f['quantity_kg'] as num).toDouble();
-    }
+    final animal = record['animal'] as Map<String, dynamic>;
+    final milk = record['milk'] as List<Map<String, dynamic>>;
+    final ai = record['ai'] as List<Map<String, dynamic>>;
+    final meds = record['meds'] as List<Map<String, dynamic>>;
 
-    double income = 0;
-    double expense = 0;
-    for (final t in txns) {
-      final amt = (t['amount'] as num).toDouble();
-      if (t['type'] == 'Income') {
-        income += amt;
-      } else {
-        expense += amt;
-      }
-    }
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: const Color(0xFF1B4332),
+                  foregroundColor: Colors.white,
+                  child: Text(animal['tag_id'].toString().split('-').last),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${animal['tag_id']} — ${animal['name']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      Text('${animal['breed']} | ${animal['status']} | Lactation #${animal['lactation_no']}'),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.qr_code_2, size: 30),
+                  onPressed: () => showPrintableQrDialog(
+                    ctx,
+                    tagId: animal['tag_id'],
+                    name: animal['name'],
+                    breed: animal['breed'],
+                  ),
+                ),
+              ],
+            ),
+            const Divider(height: 24),
+            const Text('Recent Milk Yields', style: TextStyle(fontWeight: FontWeight.bold)),
+            if (milk.isEmpty) const Text('No milk logs yet.') else ...milk.map((m) => Text('• ${m['date']} (${m['shift']}): ${m['liters']} L (${m['saleable'] == 1 ? "Saleable" : "DO NOT SELL"})')),
+            const SizedBox(height: 12),
+            const Text('Latest Breeding / AI', style: TextStyle(fontWeight: FontWeight.bold)),
+            if (ai.isEmpty) const Text('No AI records yet.') else ...ai.map((a) => Text('• AI: ${a['ai_date']} | PD: ${a['pd_result']} | Calving: ${a['expected_calving_280d']}')),
+            const SizedBox(height: 12),
+            const Text('Recent Treatments', style: TextStyle(fontWeight: FontWeight.bold)),
+            if (meds.isEmpty) const Text('No treatments logged.') else ...meds.map((t) => Text('• ${t['date']}: ${t['diagnosis']} — ${t['medicine_name']} (Safe milk: ${t['safe_milk_date']})')),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
+    );
+  }
 
-    if (mounted) {
-      setState(() {
-        _totalAnimals = animals.length;
-        _todayMilk = milkSum;
-        _todayFeedKg = feedSum;
-        _netProfit = income - expense;
-      });
+  Future<void> _exportAllCSV() async {
+    final db = await DairyDatabase.instance.database;
+    final tables = ['animals', 'milk_log', 'feed_ration', 'breeding_ai', 'calving_log', 'medicine_treatment', 'vaccination_deworming'];
+    final dir = await getTemporaryDirectory();
+    List<XFile> files = [];
+
+    for (final t in tables) {
+      final rows = await db.query(t);
+      if (rows.isEmpty) continue;
+      final headers = rows.first.keys.toList();
+      final csvData = [headers, ...rows.map((r) => headers.map((h) => r[h]).toList())];
+      final csvStr = const ListToCsvConverter().convert(csvData);
+      final file = File('${dir.path}/$t.csv');
+      await file.writeAsString(csvStr);
+      files.add(XFile(file.path));
+    }
+    if (files.isNotEmpty) {
+      await Share.shareXFiles(files, text: 'Friends Modern Dairy Farming - Full Farm Records');
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No records available to export yet.')));
     }
   }
 
-  Future<void> _lookupTagDialog() async {
-    final ctrl = TextEditingController();
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Friends Modern Dairy'),
+        backgroundColor: const Color(0xFF1B4332),
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_active),
+            tooltip: 'Test Local Push Alerts',
+            onPressed: () => FarmNotificationService.instance.showInstantTestNotification(),
+          ),
+          IconButton(icon: const Icon(Icons.download), tooltip: 'Export CSV', onPressed: _exportAllCSV),
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: const Color(0xFF1B4332),
+        foregroundColor: Colors.white,
+        onPressed: _scanAndLookupCow,
+        icon: const Icon(Icons.qr_code_scanner),
+        label: const Text('Scan Ear-Tag'),
+      ),
+      body: _summary == null
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+                children: [
+                  Row(
+                    children: [
+                      _kpiCard('Active Herd', '${_summary!['total_animals']}', Colors.green.shade800),
+                      const SizedBox(width: 10),
+                      _kpiCard('Milking Cows', '${_summary!['milking_cows']}', Colors.teal.shade700),
+                      const SizedBox(width: 10),
+                      _kpiCard("Today's Milk", '${_summary!['today_milk']} L', Colors.blue.shade800),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  const Text('Active Milk Withdrawals (Do Not Sell)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.red)),
+                  const SizedBox(height: 6),
+                  if ((_summary!['withdrawals'] as List).isEmpty)
+                    const Card(child: ListTile(leading: Icon(Icons.check_circle, color: Colors.green), title: Text('No active antibiotic milk withdrawals')))
+                  else
+                    ...(_summary!['withdrawals'] as List).map((w) => Card(
+                          color: Colors.red.shade50,
+                          child: ListTile(
+                            leading: const Icon(Icons.warning, color: Colors.red),
+                            title: Text('Tag ${w['tag_id']} — ${w['medicine_name']}'),
+                            subtitle: Text('Safe to sell milk on: ${w['safe_milk_date']}'),
+                          ),
+                        )),
+                  const SizedBox(height: 18),
+                  const Text('Due / Overdue Vaccines & Deworming', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  if ((_summary!['due_vac'] as List).isEmpty)
+                    const Card(child: ListTile(leading: Icon(Icons.verified, color: Colors.green), title: Text('All herd vaccinations & deworming up to date')))
+                  else
+                    ...(_summary!['due_vac'] as List).map((v) => Card(
+                          color: Colors.amber.shade50,
+                          child: ListTile(
+                            leading: const Icon(Icons.vaccines, color: Colors.orange),
+                            title: Text('${v['type']}: ${v['product_name']} (${v['tag_or_batch']})'),
+                            subtitle: Text('Due Date: ${v['next_due_date']}'),
+                          ),
+                        )),
+                  const SizedBox(height: 18),
+                  const Text('Upcoming Confirmed Calvings', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  if ((_summary!['upcoming_calving'] as List).isEmpty)
+                    const Card(child: ListTile(title: Text('No confirmed pregnancies logged yet')))
+                  else
+                    ...(_summary!['upcoming_calving'] as List).map((c) => Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.child_friendly, color: Colors.brown),
+                            title: Text('Cow ${c['tag_id']} (Bull: ${c['bull_straw_id']})'),
+                            subtitle: Text('Dry-Off: ${c['dry_off_220d']} | Expected Calving: ${c['expected_calving_280d']}'),
+                          ),
+                        )),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _kpiCard(String title, String value, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(12), border: Border.all(color: color.withOpacity(0.3))),
+        child: Column(
+          children: [
+            Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color)),
+            const SizedBox(height: 4),
+            Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// 2. HERD REGISTRY SCREEN
+class HerdScreen extends StatefulWidget {
+  const HerdScreen({super.key});
+  @override
+  State<HerdScreen> createState() => _HerdScreenState();
+}
+
+class _HerdScreenState extends State<HerdScreen> {
+  List<Map<String, dynamic>> _animals = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final db = await DairyDatabase.instance.database;
+    final data = await db.query('animals', orderBy: 'tag_id ASC');
+    if (mounted) setState(() => _animals = data);
+  }
+
+  Future<void> _exportBatchQrPdf() async {
+    if (_animals.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No animals in herd to print QR tags for.')));
+      return;
+    }
+    await BatchQrPdfService.printOrShareAllEarTags(_animals);
+  }
+
+  void _showAddAnimalDialog() {
+    final tagCtrl = TextEditingController();
+    final nameCtrl = TextEditingController();
+    final breedCtrl = TextEditingController(text: 'Holstein Friesian');
+    final dobCtrl = TextEditingController(text: DateFormat('yyyy-MM-dd').format(DateTime.now()));
+    final sireCtrl = TextEditingController();
+    final damCtrl = TextEditingController();
+    final lactCtrl = TextEditingController(text: '1');
+    String category = 'Cow';
+    String status = 'Milking';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Register Animal'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TagIdScanField(controller: tagCtrl, label: 'Ear Tag ID (or Scan New QR)'),
+                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Name')),
+                TextField(controller: breedCtrl, decoration: const InputDecoration(labelText: 'Breed')),
+                DropdownButtonFormField<String>(
+                  value: category,
+                  items: ['Cow', 'Heifer', 'Calf', 'Bull'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                  onChanged: (v) => setDlgState(() => category = v!),
+                  decoration: const InputDecoration(labelText: 'Category'),
+                ),
+                DropdownButtonFormField<String>(
+                  value: status,
+                  items: ['Milking', 'Dry', 'Pregnant', 'Heifer', 'Calf', 'Sick/Isolation', 'Sold'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                  onChanged: (v) => setDlgState(() => status = v!),
+                  decoration: const InputDecoration(labelText: 'Status'),
+                ),
+                TextField(controller: dobCtrl, decoration: const InputDecoration(labelText: 'DOB (YYYY-MM-DD)')),
+                TextField(controller: sireCtrl, decoration: const InputDecoration(labelText: 'Sire / Bull ID')),
+                TextField(controller: damCtrl, decoration: const InputDecoration(labelText: 'Dam / Mother ID')),
+                TextField(controller: lactCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Lactation No')),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                if (tagCtrl.text.isEmpty) return;
+                final db = await DairyDatabase.instance.database;
+                await db.insert('animals', {
+                  'tag_id': tagCtrl.text.trim(),
+                  'name': nameCtrl.text.trim(),
+                  'breed': breedCtrl.text.trim(),
+                  'category': category,
+                  'dob': dobCtrl.text.trim(),
+                  'sire_id': sireCtrl.text.trim(),
+                  'dam_id': damCtrl.text.trim(),
+                  'status': status,
+                  'lactation_no': int.tryParse(lactCtrl.text) ?? 0,
+                });
+                if (ctx.mounted) Navigator.pop(ctx);
+                _refresh();
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Herd Registry'),
+        backgroundColor: const Color(0xFF1B4332),
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.print),
+            tooltip: 'Print Batch A4 QR Tag Sheet (PDF)',
+            onPressed: _exportBatchQrPdf,
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(onPressed: _showAddAnimalDialog, child: const Icon(Icons.add)),
+      body: ListView.builder(
+        itemCount: _animals.length,
+        itemBuilder: (_, i) {
+          final a = _animals[i];
+          return Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: ListTile(
+              leading: CircleAvatar(backgroundColor: const Color(0xFF2D6A4F), foregroundColor: Colors.white, child: Text(a['tag_id'].toString().split('-').last)),
+              title: Text('${a['tag_id']} — ${a['name']} (${a['breed']})'),
+              subtitle: Text('${a['category']} | Status: ${a['status']} | Lactation: ${a['lactation_no']} | DOB: ${a['dob']}'),
+              trailing: IconButton(
+                icon: const Icon(Icons.qr_code_2, color: Color(0xFF1B4332)),
+                tooltip: 'Show Single Ear-Tag QR',
+                onPressed: () => showPrintableQrDialog(
+                  context,
+                  tagId: a['tag_id'],
+                  name: a['name'],
+                  breed: a['breed'],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+// 3. MILK & FEED SCREEN
+class MilkFeedScreen extends StatefulWidget {
+  const MilkFeedScreen({super.key});
+  @override
+  State<MilkFeedScreen> createState() => _MilkFeedScreenState();
+}
+
+class _MilkFeedScreenState extends State<MilkFeedScreen> with SingleTickerProviderStateMixin {
+  late TabController _tabCtrl;
+  List<Map<String, dynamic>> _milkLogs = [];
+  List<Map<String, dynamic>> _feedLogs = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _tabCtrl = TabController(length: 2, vsync: this);
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final db = await DairyDatabase.instance.database;
+    final m = await db.query('milk_log', orderBy: 'id DESC', limit: 50);
+    final f = await db.query('feed_ration', orderBy: 'id DESC', limit: 50);
+    if (mounted) setState(() { _milkLogs = m; _feedLogs = f; });
+  }
+
+  void _addMilkDialog() {
+    final tagCtrl = TextEditingController();
+    final litersCtrl = TextEditingController();
+    final fatCtrl = TextEditingController(text: '4.0');
+    final snfCtrl = TextEditingController(text: '8.5');
+    String shift = 'Morning';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Log Daily Milk'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TagIdScanField(controller: tagCtrl, label: 'Cow Tag ID'),
+              DropdownButtonFormField<String>(
+                value: shift,
+                items: ['Morning', 'Evening'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                onChanged: (v) => setDlgState(() => shift = v!),
+                decoration: const InputDecoration(labelText: 'Shift'),
+              ),
+              TextField(controller: litersCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Yield (Liters)')),
+              TextField(controller: fatCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Fat %')),
+              TextField(controller: snfCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'SNF %')),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                if (tagCtrl.text.trim().isEmpty) return;
+                final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+                final tag = tagCtrl.text.trim();
+                final blocked = await DairyDatabase.instance.hasActiveWithdrawal(tag, today);
+                final db = await DairyDatabase.instance.database;
+                await db.insert('milk_log', {
+                  'date': today,
+                  'shift': shift,
+                  'tag_id': tag,
+                  'liters': double.tryParse(litersCtrl.text) ?? 0.0,
+                  'fat': double.tryParse(fatCtrl.text) ?? 0.0,
+                  'snf': double.tryParse(snfCtrl.text) ?? 0.0,
+                  'saleable': blocked ? 0 : 1,
+                  'notes': blocked ? 'AUTO-BLOCKED: Active medicine withdrawal' : 'Normal',
+                });
+                if (ctx.mounted) Navigator.pop(ctx);
+                _refresh();
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _addFeedDialog() {
+    final grpCtrl = TextEditingController(text: 'Milking Group');
+    final greenCtrl = TextEditingController(text: '25');
+    final dryCtrl = TextEditingController(text: '6');
+    final concCtrl = TextEditingController(text: '5.5');
+    final minCtrl = TextEditingController(text: '50');
+    final suppCtrl = TextEditingController(text: 'Fortigrain + Homemade Mix');
+    final costCtrl = TextEditingController(text: '350');
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Lookup Ear Tag ID'),
-        content: TextField(
-          controller: ctrl,
-          decoration: const InputDecoration(labelText: 'Enter Tag ID (e.g. FMD-01)'),
+        title: const Text('Log Feed & Ration'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TagIdScanField(controller: grpCtrl, label: 'Group or Scan Cow Tag ID'),
+              TextField(controller: greenCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Green Fodder (kg)')),
+              TextField(controller: dryCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Dry Fodder (kg)')),
+              TextField(controller: concCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Concentrate Mix (kg)')),
+              TextField(controller: minCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Mineral Mix (g)')),
+              TextField(controller: suppCtrl, decoration: const InputDecoration(labelText: 'Supplements / Herbal Tonic')),
+              TextField(controller: costCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Total Cost (INR)')),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FancyGradientButton(
-            label: 'Find',
-            icon: Icons.search_rounded,
-            compact: true,
+          ElevatedButton(
             onPressed: () async {
-              final tag = ctrl.text.trim();
-              Navigator.pop(ctx);
-              if (tag.isEmpty || !mounted) return;
-              final animal = await DairyDatabase.instance.getAnimalByTag(tag);
-              if (!mounted) return;
-              showDialog(
-                context: context,
-                builder: (_) => AlertDialog(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  title: Text(animal != null ? '${animal['name']} (${animal['tag_id']})' : 'Tag: $tag'),
-                  content: Text(
-                    animal != null
-                        ? 'Breed: ${animal['breed']}\nCategory: ${animal['category']}\nStatus: ${animal['status']}\nNotes: ${animal['notes'] ?? '-'}'
-                        : 'No animal found with tag "$tag".',
-                  ),
-                  actions: [
-                    FancyGradientButton(
-                      label: 'OK',
-                      icon: Icons.check,
-                      compact: true,
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
+              final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+              final db = await DairyDatabase.instance.database;
+              await db.insert('feed_ration', {
+                'date': today,
+                'group_or_tag': grpCtrl.text.trim(),
+                'green_fodder_kg': double.tryParse(greenCtrl.text) ?? 0,
+                'dry_fodder_kg': double.tryParse(dryCtrl.text) ?? 0,
+                'concentrate_kg': double.tryParse(concCtrl.text) ?? 0,
+                'mineral_gm': double.tryParse(minCtrl.text) ?? 0,
+                'supplement': suppCtrl.text.trim(),
+                'cost_inr': double.tryParse(costCtrl.text) ?? 0,
+              });
+              if (ctx.mounted) Navigator.pop(ctx);
+              _refresh();
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Milk & Feeding'),
+        backgroundColor: const Color(0xFF1B4332),
+        foregroundColor: Colors.white,
+        bottom: TabBar(controller: _tabCtrl, labelColor: Colors.white, unselectedLabelColor: Colors.white70, tabs: const [Tab(text: 'Milk Log'), Tab(text: 'Feed & Ration')]),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _tabCtrl.index == 0 ? _addMilkDialog() : _addFeedDialog(),
+        child: const Icon(Icons.add),
+      ),
+      body: TabBarView(
+        controller: _tabCtrl,
+        children: [
+          ListView.builder(
+            itemCount: _milkLogs.length,
+            itemBuilder: (_, i) {
+              final m = _milkLogs[i];
+              final saleable = m['saleable'] == 1;
+              return Card(
+                color: saleable ? null : Colors.red.shade50,
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                child: ListTile(
+                  title: Text('${m['date']} (${m['shift']}) — ${m['tag_id']}: ${m['liters']} L'),
+                  subtitle: Text('Fat: ${m['fat']}% | SNF: ${m['snf']}% | ${saleable ? "Saleable" : "DO NOT SELL"}'),
+                ),
+              );
+            },
+          ),
+          ListView.builder(
+            itemCount: _feedLogs.length,
+            itemBuilder: (_, i) {
+              final f = _feedLogs[i];
+              return Card(
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                child: ListTile(
+                  title: Text('${f['date']} — ${f['group_or_tag']} (₹${f['cost_inr']})'),
+                  subtitle: Text('Green: ${f['green_fodder_kg']}kg | Dry: ${f['dry_fodder_kg']}kg | Conc: ${f['concentrate_kg']}kg | ${f['supplement']}'),
                 ),
               );
             },
@@ -482,169 +623,100 @@ class _DashboardTabState extends State<DashboardTab> {
       ),
     );
   }
+}
+
+// 4. BREEDING, AI & CALVING SCREEN (With Auto Push Notifications)
+class BreedingCalvingScreen extends StatefulWidget {
+  const BreedingCalvingScreen({super.key});
+  @override
+  State<BreedingCalvingScreen> createState() => _BreedingCalvingScreenState();
+}
+
+class _BreedingCalvingScreenState extends State<BreedingCalvingScreen> with SingleTickerProviderStateMixin {
+  late TabController _tabCtrl;
+  List<Map<String, dynamic>> _aiLogs = [];
+  List<Map<String, dynamic>> _calvingLogs = [];
 
   @override
-  Widget build(BuildContext context) {
-    return FarmScreenBackground(
-      child: RefreshIndicator(
-        onRefresh: _loadStats,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF14532D), Color(0xFF166534), Color(0xFF047857)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF14532D).withOpacity(0.32),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: const Icon(Icons.grass_rounded, color: Colors.amberAccent, size: 34),
-                      ),
-                      const SizedBox(width: 14),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Friends Modern Dairy Farming',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              'Srinagar, J&K • Smart Herd & Nutrition',
-                              style: TextStyle(color: Color(0xFFBBF7D0), fontSize: 12.5),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.22),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.medical_information_rounded, color: Colors.amberAccent, size: 18),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Concerned Doctor / Vet: $kConcernedVet',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.48,
+  void initState() {
+    super.initState();
+    _tabCtrl = TabController(length: 2, vsync: this);
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final db = await DairyDatabase.instance.database;
+    final ai = await db.query('breeding_ai', orderBy: 'id DESC');
+    final calv = await db.query('calving_log', orderBy: 'id DESC');
+    if (mounted) setState(() { _aiLogs = ai; _calvingLogs = calv; });
+  }
+
+  void _addAIDialog() {
+    final tagCtrl = TextEditingController();
+    final aiDateCtrl = TextEditingController(text: DateFormat('yyyy-MM-dd').format(DateTime.now()));
+    final bullCtrl = TextEditingController();
+    final techCtrl = TextEditingController(text: 'Dr. Abid');
+    String pdResult = 'Pending';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Record AI & Schedule Alerts'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                _metricCard('Total Herd', '$_totalAnimals Head', Icons.pets_rounded, const [Color(0xFF15803D), Color(0xFF14532D)]),
-                _metricCard("Today's Milk", '${_todayMilk.toStringAsFixed(1)} L', Icons.water_drop_rounded, const [Color(0xFF0284C7), Color(0xFF0369A1)]),
-                _metricCard("Today's Feed", '${_todayFeedKg.toStringAsFixed(1)} kg', Icons.grass_rounded, const [Color(0xFFD97706), Color(0xFFB45309)]),
-                _metricCard('Net P&L', '₹${_netProfit.toStringAsFixed(0)}', Icons.account_balance_wallet_rounded, const [Color(0xFF7C3AED), Color(0xFF5B21B6)]),
-              ],
-            ),
-            const SizedBox(height: 18),
-            const Text(
-              'Quick Farm Actions',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF14532D)),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                FancyGradientButton(
-                  label: 'Find Ear Tag',
-                  icon: Icons.qr_code_2_rounded,
-                  colors: const [Color(0xFF15803D), Color(0xFF065F46)],
-                  onPressed: _lookupTagDialog,
-                ),
-                FancyGradientButton(
-                  label: 'Log Feeding',
-                  icon: Icons.grass_rounded,
-                  colors: const [Color(0xFFD97706), Color(0xFF9A3412)],
-                  onPressed: () => widget.onNavigate(3),
-                ),
-                FancyGradientButton(
-                  label: 'Vet & Medication',
-                  icon: Icons.medical_services_rounded,
-                  colors: const [Color(0xFFDC2626), Color(0xFF991B1B)],
-                  onPressed: () => widget.onNavigate(4),
-                ),
-                FancyGradientButton(
-                  label: 'Record Milk',
-                  icon: Icons.water_drop_rounded,
-                  colors: const [Color(0xFF0284C7), Color(0xFF1E40AF)],
-                  onPressed: () => widget.onNavigate(2),
+                TagIdScanField(controller: tagCtrl, label: 'Cow Tag ID'),
+                TextField(controller: aiDateCtrl, decoration: const InputDecoration(labelText: 'AI Date (YYYY-MM-DD)')),
+                TextField(controller: bullCtrl, decoration: const InputDecoration(labelText: 'Bull / Semen Straw ID')),
+                TextField(controller: techCtrl, decoration: const InputDecoration(labelText: 'Veterinarian / Technician')),
+                DropdownButtonFormField<String>(
+                  value: pdResult,
+                  items: ['Pending', 'Positive', 'Negative'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                  onChanged: (v) => setDlgState(() => pdResult = v!),
+                  decoration: const InputDecoration(labelText: 'PD Result'),
                 ),
               ],
             ),
-            const SizedBox(height: 22),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.9),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.green.shade200),
-              ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.code_rounded, color: Color(0xFF15803D), size: 18),
-                  SizedBox(width: 8),
-                  Text(
-                    'Developed by $kDeveloperName',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                      color: Color(0xFF14532D),
-                    ),
-                  ),
-                ],
-              ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                if (tagCtrl.text.trim().isEmpty) return;
+                final aiDt = DateTime.tryParse(aiDateCtrl.text.trim()) ?? DateTime.now();
+                final fmt = DateFormat('yyyy-MM-dd');
+                final db = await DairyDatabase.instance.database;
+                final rowId = await db.insert('breeding_ai', {
+                  'tag_id': tagCtrl.text.trim(),
+                  'heat_date': fmt.format(aiDt),
+                  'ai_date': fmt.format(aiDt),
+                  'bull_straw_id': bullCtrl.text.trim(),
+                  'technician': techCtrl.text.trim(),
+                  'heat_check_21d': fmt.format(aiDt.add(const Duration(days: 21))),
+                  'pd_check_60d': fmt.format(aiDt.add(const Duration(days: 60))),
+                  'pd_result': pdResult,
+                  'dry_off_220d': fmt.format(aiDt.add(const Duration(days: 220))),
+                  'expected_calving_280d': fmt.format(aiDt.add(const Duration(days: 280))),
+                });
+                if (pdResult == 'Positive') {
+                  await db.update('animals', {'status': 'Pregnant'}, where: 'tag_id = ?', whereArgs: [tagCtrl.text.trim()]);
+                }
+                await FarmNotificationService.instance.scheduleBreedingMilestones(
+                  baseId: rowId,
+                  tagId: tagCtrl.text.trim(),
+                  aiDate: aiDt,
+                );
+                if (ctx.mounted) {
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('AI saved & local notifications scheduled for Heat, PD, Dry-Off & Calving.')),
+                  );
+                }
+                _refresh();
+              },
+              child: const Text('Save'),
             ),
           ],
         ),
@@ -652,124 +724,69 @@ class _DashboardTabState extends State<DashboardTab> {
     );
   }
 
-  Widget _metricCard(String title, String value, IconData icon, List<Color> colors) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(color: colors.first.withOpacity(0.28), blurRadius: 8, offset: const Offset(0, 4)),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(title, style: const TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w600)),
-              Icon(icon, color: Colors.white, size: 22),
-            ],
-          ),
-          Text(
-            value,
-            style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
-          ),
-        ],
-      ),
-    );
-  }
-}
+  void _addCalvingDialog() {
+    final motherCtrl = TextEditingController();
+    final dateCtrl = TextEditingController(text: DateFormat('yyyy-MM-dd').format(DateTime.now()));
+    final calfTagCtrl = TextEditingController();
+    final calfNameCtrl = TextEditingController();
+    final weightCtrl = TextEditingController(text: '35');
+    String gender = 'Female';
 
-class HerdTab extends StatefulWidget {
-  const HerdTab({super.key});
-
-  @override
-  State<HerdTab> createState() => _HerdTabState();
-}
-
-class _HerdTabState extends State<HerdTab> {
-  List> _animals = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  Future<void> _refresh() async {
-    final list = await DairyDatabase.instance.getAnimals();
-    if (mounted) setState(() => _animals = list);
-  }
-
-  void _showAddAnimalDialog() {
-    final tagCtrl = TextEditingController();
-    final nameCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
-    String breed = 'Holstein Friesian (HF)';
-    String category = 'Milking Cow';
-
-    showModalBottomSheet(
+    showDialog(
       context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: SingleChildScrollView(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Record Calving & Register Calf'),
+          content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Register Cattle / Calf', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
-                TextField(controller: tagCtrl, decoration: const InputDecoration(labelText: 'Ear Tag ID (e.g. FMD-01)')),
-                const SizedBox(height: 10),
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Animal Name')),
-                const SizedBox(height: 10),
+                TagIdScanField(controller: motherCtrl, label: 'Mother Tag ID'),
+                TextField(controller: dateCtrl, decoration: const InputDecoration(labelText: 'Calving Date (YYYY-MM-DD)')),
+                TagIdScanField(controller: calfTagCtrl, label: 'New Calf Tag ID (or Scan Tag)'),
+                TextField(controller: calfNameCtrl, decoration: const InputDecoration(labelText: 'New Calf Name')),
                 DropdownButtonFormField<String>(
-                  value: breed,
-                  decoration: const InputDecoration(labelText: 'Breed'),
-                  items: ['Holstein Friesian (HF)', 'HF Crossbreed', 'Jersey Cross', 'Local Kashmiri']
-                      .map((b) => DropdownMenuItem(value: b, child: Text(b)))
-                      .toList(),
-                  onChanged: (v) => setModalState(() => breed = v!),
+                  value: gender,
+                  items: ['Female', 'Male'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                  onChanged: (v) => setDlgState(() => gender = v!),
+                  decoration: const InputDecoration(labelText: 'Calf Gender'),
                 ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  value: category,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: ['Milking Cow', 'Dry / Pregnant Cow', 'Heifer', 'Female Calf', 'Male Calf']
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                      .toList(),
-                  onChanged: (v) => setModalState(() => category = v!),
-                ),
-                const SizedBox(height: 10),
-                TextField(controller: notesCtrl, decoration: const InputDecoration(labelText: 'Notes / Lactation Stage')),
-                const SizedBox(height: 16),
-                FancyGradientButton(
-                  label: 'Save Animal Profile',
-                  icon: Icons.check_circle_rounded,
-                  onPressed: () async {
-                    if (tagCtrl.text.trim().isEmpty || nameCtrl.text.trim().isEmpty) return;
-                    await DairyDatabase.instance.insertAnimal({
-                      'tag_id': tagCtrl.text.trim(),
-                      'name': nameCtrl.text.trim(),
-                      'breed': breed,
-                      'category': category,
-                      'dob': DateFormat('yyyy-MM-dd').format(DateTime.now()),
-                      'status': 'Healthy / Active',
-                      'notes': notesCtrl.text.trim(),
-                    });
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _refresh();
-                  },
-                ),
+                TextField(controller: weightCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Birth Weight (kg)')),
               ],
             ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                if (motherCtrl.text.trim().isEmpty || calfTagCtrl.text.trim().isEmpty) return;
+                final db = await DairyDatabase.instance.database;
+                await db.insert('calving_log', {
+                  'mother_tag_id': motherCtrl.text.trim(),
+                  'calving_date': dateCtrl.text.trim(),
+                  'calf_tag_id': calfTagCtrl.text.trim(),
+                  'calf_gender': gender,
+                  'birth_weight_kg': double.tryParse(weightCtrl.text) ?? 32.0,
+                  'calving_ease': 'Normal',
+                  'colostrum_fed': 1,
+                });
+                await db.insert('animals', {
+                  'tag_id': calfTagCtrl.text.trim(),
+                  'name': calfNameCtrl.text.trim().isEmpty ? 'Calf-${calfTagCtrl.text.trim()}' : calfNameCtrl.text.trim(),
+                  'breed': 'Holstein Friesian',
+                  'category': 'Calf',
+                  'dob': dateCtrl.text.trim(),
+                  'dam_id': motherCtrl.text.trim(),
+                  'status': 'Calf',
+                  'lactation_no': 0,
+                });
+                await db.rawUpdate("UPDATE animals SET status = 'Milking', lactation_no = lactation_no + 1 WHERE tag_id = ?", [motherCtrl.text.trim()]);
+                if (ctx.mounted) Navigator.pop(ctx);
+                _refresh();
+              },
+              child: const Text('Save'),
+            ),
+          ],
         ),
       ),
     );
@@ -777,886 +794,434 @@ class _HerdTabState extends State<HerdTab> {
 
   @override
   Widget build(BuildContext context) {
-    return FarmScreenBackground(
-      child: Column(
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Breeding, AI & Calving'),
+        backgroundColor: const Color(0xFF1B4332),
+        foregroundColor: Colors.white,
+        bottom: TabBar(controller: _tabCtrl, labelColor: Colors.white, unselectedLabelColor: Colors.white70, tabs: const [Tab(text: 'AI & Due Dates'), Tab(text: 'Calving Log')]),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _tabCtrl.index == 0 ? _addAIDialog() : _addCalvingDialog(),
+        child: const Icon(Icons.add),
+      ),
+      body: TabBarView(
+        controller: _tabCtrl,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Herd Directory (${_animals.length})',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF14532D)),
-                ),
-                FancyGradientButton(
-                  label: 'Add Animal',
-                  icon: Icons.add_circle_outline_rounded,
-                  compact: true,
-                  onPressed: _showAddAnimalDialog,
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: _animals.isEmpty
-                ? const Center(child: Text('No animals registered yet. Tap "Add Animal" above.'))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(14),
-                    itemCount: _animals.length,
-                    itemBuilder: (ctx, i) {
-                      final a = _animals[i];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            backgroundColor: Color(0xFFDCFCE7),
-                            child: Icon(Icons.pets_rounded, color: Color(0xFF14532D)),
-                          ),
-                          title: Text('${a['name']} • ${a['tag_id']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text('${a['breed']} | ${a['category']}'),
-                          trailing: Text(
-                            a['status'] ?? 'Active',
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF15803D), fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class MilkTab extends StatefulWidget {
-  const MilkTab({super.key});
-
-  @override
-  State<MilkTab> createState() => _MilkTabState();
-}
-
-class _MilkTabState extends State<MilkTab> {
-  List> _logs = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  Future<void> _refresh() async {
-    final list = await DairyDatabase.instance.getMilkLogs();
-    if (mounted) setState(() => _logs = list);
-  }
-
-  void _showAddMilkDialog() {
-    final tagCtrl = TextEditingController(text: 'HERD-BULK');
-    final litersCtrl = TextEditingController();
-    final fatCtrl = TextEditingController(text: '4.2');
-    final rateCtrl = TextEditingController(text: '60');
-    String shift = 'Morning';
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('Log Daily Milk Yield', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: shift,
-                decoration: const InputDecoration(labelText: 'Milking Shift'),
-                items: ['Morning', 'Evening'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                onChanged: (v) => setModalState(() => shift = v!),
-              ),
-              const SizedBox(height: 10),
-              TextField(controller: tagCtrl, decoration: const InputDecoration(labelText: 'Cow Tag ID or HERD-BULK')),
-              const SizedBox(height: 10),
-              TextField(
-                controller: litersCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Milk Yield (Liters)'),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: fatCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(labelText: 'Fat %'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: rateCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(labelText: 'Rate (₹/L)'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              FancyGradientButton(
-                label: 'Save Milk Entry',
-                icon: Icons.water_drop_rounded,
-                colors: const [Color(0xFF0284C7), Color(0xFF1E40AF)],
-                onPressed: () async {
-                  final liters = double.tryParse(litersCtrl.text.trim()) ?? 0;
-                  if (liters <= 0) return;
-                  final rate = double.tryParse(rateCtrl.text.trim()) ?? 60;
-                  final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-                  await DairyDatabase.instance.insertMilkLog({
-                    'date': today,
-                    'shift': shift,
-                    'tag_id': tagCtrl.text.trim(),
-                    'liters': liters,
-                    'fat_percent': double.tryParse(fatCtrl.text.trim()) ?? 4.0,
-                    'rate_per_liter': rate,
-                  });
-                  await DairyDatabase.instance.insertTransaction({
-                    'date': today,
-                    'type': 'Income',
-                    'category': 'Milk Sale',
-                    'description': '$shift Milk (${liters.toStringAsFixed(1)} L @ ₹$rate)',
-                    'amount': liters * rate,
-                  });
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _refresh();
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FarmScreenBackground(
-      gradientColors: const [Color(0xFFE0F2FE), Color(0xFFF8FAFC), Color(0xFFE6F4EA)],
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: FancyGradientButton(
-                label: 'Record Milk Yield',
-                icon: Icons.add_rounded,
-                compact: true,
-                colors: const [Color(0xFF0284C7), Color(0xFF1E40AF)],
-                onPressed: _showAddMilkDialog,
-              ),
-            ),
-          ),
-          Expanded(
-            child: _logs.isEmpty
-                ? const Center(child: Text('No milk logs yet. Tap "Record Milk Yield".'))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(14),
-                    itemCount: _logs.length,
-                    itemBuilder: (ctx, i) {
-                      final m = _logs[i];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            backgroundColor: Color(0xFFE0F2FE),
-                            child: Icon(Icons.water_drop_rounded, color: Color(0xFF0284C7)),
-                          ),
-                          title: Text('${m['liters']} Liters • ${m['shift']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text('Date: ${m['date']} | Tag: ${m['tag_id']} | Fat: ${m['fat_percent']}%'),
-                          trailing: Text(
-                            '₹${((m['liters'] as num) * (m['rate_per_liter'] as num)).toStringAsFixed(0)}',
-                            style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF15803D), fontSize: 15),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class FeedTab extends StatefulWidget {
-  const FeedTab({super.key});
-
-  @override
-  State<FeedTab> createState() => _FeedTabState();
-}
-
-class _FeedTabState extends State<FeedTab> {
-  List> _feedLogs = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  Future<void> _refresh() async {
-    final list = await DairyDatabase.instance.getFeedLogs();
-    if (mounted) setState(() => _feedLogs = list);
-  }
-
-  void _showAddFeedDialog() {
-    final brandCtrl = TextEditingController();
-    final gradeCtrl = TextEditingController();
-    final qtyCtrl = TextEditingController();
-    final costCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
-    String feedType = 'Concentrate Pellets';
-    String packageSize = '50 kg Bag';
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Row(
-                  children: [
-                    Icon(Icons.grass_rounded, color: Color(0xFFB45309)),
-                    SizedBox(width: 8),
-                    Text('Add Feeding Record', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: brandCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Feed Brand Name (e.g. Fortigrain, Godrej, Homemade Mix)',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: gradeCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Grade / Formula (e.g. Type-I High Yield, Calf Starter)',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  value: feedType,
-                  decoration: const InputDecoration(labelText: 'Feed Type'),
-                  items: [
-                    'Concentrate Pellets',
-                    'Compound Mash',
-                    'Mineral Mixture & Herbal Supplement',
-                    'Homemade Concentrate Mix',
-                    'Green Fodder / Silage',
-                    'Dry Hay / Straw',
-                  ].map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-                  onChanged: (v) => setModalState(() => feedType = v!),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  value: packageSize,
-                  decoration: const InputDecoration(labelText: 'Package Size'),
-                  items: [
-                    '50 kg Bag',
-                    '40 kg Bag',
-                    '25 kg Bag',
-                    '10 kg Pack',
-                    '5 kg Pack',
-                    '1 kg Pack',
-                    'Bulk Quintal (100 kg)',
-                  ].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
-                  onChanged: (v) => setModalState(() => packageSize = v!),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: qtyCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(labelText: 'Quantity Fed (kg)'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: costCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(labelText: 'Cost (₹)'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: notesCtrl,
-                  decoration: const InputDecoration(labelText: 'Ration Notes / Group (e.g. Milking HF Cows)'),
-                ),
-                const SizedBox(height: 16),
-                FancyGradientButton(
-                  label: 'Save Feeding Record',
-                  icon: Icons.check_circle_rounded,
-                  colors: const [Color(0xFFD97706), Color(0xFF9A3412)],
-                  onPressed: () async {
-                    if (brandCtrl.text.trim().isEmpty) return;
-                    final qty = double.tryParse(qtyCtrl.text.trim()) ?? 0;
-                    final cost = double.tryParse(costCtrl.text.trim()) ?? 0;
-                    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-                    await DairyDatabase.instance.insertFeedLog({
-                      'date': today,
-                      'brand_name': brandCtrl.text.trim(),
-                      'feed_grade': gradeCtrl.text.trim().isEmpty ? 'Standard' : gradeCtrl.text.trim(),
-                      'feed_type': feedType,
-                      'package_size': packageSize,
-                      'quantity_kg': qty,
-                      'cost_inr': cost,
-                      'notes': notesCtrl.text.trim(),
-                    });
-                    if (cost > 0) {
-                      await DairyDatabase.instance.insertTransaction({
-                        'date': today,
-                        'type': 'Expense',
-                        'category': 'Cattle Feed',
-                        'description': '${brandCtrl.text.trim()} ($packageSize) - ${qty}kg',
-                        'amount': cost,
-                      });
-                    }
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _refresh();
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FarmScreenBackground(
-      gradientColors: const [Color(0xFFFEF3C7), Color(0xFFFFFBEB), Color(0xFFF6FAF7)],
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Cattle Feeding Logs',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
-                ),
-                FancyGradientButton(
-                  label: 'Add Feed Log',
-                  icon: Icons.add_rounded,
-                  compact: true,
-                  colors: const [Color(0xFFD97706), Color(0xFF9A3412)],
-                  onPressed: _showAddFeedDialog,
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: _feedLogs.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'No feeding records yet.\nTap "Add Feed Log" to record Brand Name, Grade, Feed Type & Package Size.',
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(14),
-                    itemCount: _feedLogs.length,
-                    itemBuilder: (ctx, i) {
-                      final f = _feedLogs[i];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFEF3C7),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const Icon(Icons.grass_rounded, color: Color(0xFFB45309)),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          f['brand_name'] ?? '',
-                                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
-                                        ),
-                                        Text(
-                                          'Grade: ${f['feed_grade']} • ${f['date']}',
-                                          style: const TextStyle(fontSize: 12, color: Colors.black54),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Text(
-                                    '₹${(f['cost_inr'] as num).toStringAsFixed(0)}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 15,
-                                      color: Color(0xFFB45309),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const Divider(height: 16),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 6,
-                                children: [
-                                  _chip('Type: ${f['feed_type']}', const Color(0xFFDCFCE7), const Color(0xFF14532D)),
-                                  _chip('Pack: ${f['package_size']}', const Color(0xFFE0F2FE), const Color(0xFF0369A1)),
-                                  _chip('Fed: ${f['quantity_kg']} kg', const Color(0xFFFEF3C7), const Color(0xFF92400E)),
-                                ],
-                              ),
-                              if ((f['notes'] ?? '').toString().isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                Text('Notes: ${f['notes']}', style: const TextStyle(fontSize: 12.5, color: Colors.black87)),
-                              ],
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _chip(String label, Color bg, Color fg) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
-      child: Text(label, style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w700)),
-    );
-  }
-}
-
-class HealthTab extends StatefulWidget {
-  const HealthTab({super.key});
-
-  @override
-  State<HealthTab> createState() => _HealthTabState();
-}
-
-class _HealthTabState extends State<HealthTab> {
-  List> _healthLogs = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  Future<void> _refresh() async {
-    final list = await DairyDatabase.instance.getHealthLogs();
-    if (mounted) setState(() => _healthLogs = list);
-  }
-
-  void _showAddHealthDialog() {
-    final tagCtrl = TextEditingController();
-    final medCtrl = TextEditingController();
-    final doseCtrl = TextEditingController();
-    final vetCtrl = TextEditingController(text: kConcernedVet);
-    final notesCtrl = TextEditingController();
-    String recType = 'Herbal / Organic Supplement';
-    DateTime nextDue = DateTime.now().add(const Duration(days: 30));
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Add Medication / Veterinary Record', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: vetCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Concerned Doctor / Vet',
-                    prefixIcon: Icon(Icons.medical_information_rounded, color: Color(0xFF15803D)),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(controller: tagCtrl, decoration: const InputDecoration(labelText: 'Animal Ear Tag ID')),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  value: recType,
-                  decoration: const InputDecoration(labelText: 'Treatment Category'),
-                  items: [
-                    'Herbal / Organic Supplement',
-                    'Vaccination (FMD / HS / BQ)',
-                    'Deworming',
-                    'Clinical Treatment',
-                    'AI / Breeding Check',
-                  ].map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-                  onChanged: (v) => setModalState(() => recType = v!),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: medCtrl,
-                  decoration: const InputDecoration(labelText: 'Medicine / Herbal Supplement Name'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: doseCtrl,
-                  decoration: const InputDecoration(labelText: 'Dosage & Route (e.g. 50 ml PO BID)'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: notesCtrl,
-                  decoration: const InputDecoration(labelText: 'Clinical Observations / Notes'),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.calendar_today_rounded),
-                  label: Text('Follow-Up / Booster Date: ${DateFormat('yyyy-MM-dd').format(nextDue)}'),
-                  onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: ctx,
-                      initialDate: nextDue,
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime.now().add(const Duration(days: 730)),
-                    );
-                    if (picked != null) setModalState(() => nextDue = picked);
-                  },
-                ),
-                const SizedBox(height: 14),
-                FancyGradientButton(
-                  label: 'Save Medication Record',
-                  icon: Icons.verified_user_rounded,
-                  colors: const [Color(0xFFDC2626), Color(0xFF991B1B)],
-                  onPressed: () async {
-                    if (tagCtrl.text.trim().isEmpty || medCtrl.text.trim().isEmpty) return;
-                    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
-                    final dueStr = DateFormat('yyyy-MM-dd').format(nextDue);
-                    final vetName = vetCtrl.text.trim().isEmpty ? kConcernedVet : vetCtrl.text.trim();
-
-                    await DairyDatabase.instance.insertHealthLog({
-                      'date': today,
-                      'tag_id': tagCtrl.text.trim(),
-                      'record_type': recType,
-                      'medicine_name': medCtrl.text.trim(),
-                      'dosage': doseCtrl.text.trim(),
-                      'vet_name': vetName,
-                      'next_due_date': dueStr,
-                      'notes': notesCtrl.text.trim(),
-                    });
-
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    _refresh();
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FarmScreenBackground(
-      gradientColors: const [Color(0xFFFEE2E2), Color(0xFFFFFBFB), Color(0xFFF6FAF7)],
-      child: Column(
-        children: [
-          Container(
-            margin: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF14532D), Color(0xFF166534)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF14532D).withOpacity(0.25),
-                  blurRadius: 8,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.16),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.medical_services_rounded, color: Colors.amberAccent, size: 26),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
+          ListView.builder(
+            itemCount: _aiLogs.length,
+            itemBuilder: (_, i) {
+              final a = _aiLogs[i];
+              return Card(
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text('Cow ${a['tag_id']} — AI Date: ${a['ai_date']} (Straw: ${a['bull_straw_id']})', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text('21d Heat Check: ${a['heat_check_21d']} | 60d PD: ${a['pd_check_60d']} (${a['pd_result']})'),
+                      Text('Dry-Off (220d): ${a['dry_off_220d']} | Expected Calving (280d): ${a['expected_calving_280d']}', style: const TextStyle(color: Color(0xFF1B4332), fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          ListView.builder(
+            itemCount: _calvingLogs.length,
+            itemBuilder: (_, i) {
+              final c = _calvingLogs[i];
+              return Card(
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: ListTile(
+                  title: Text('Mother: ${c['mother_tag_id']} -> Calf: ${c['calf_tag_id']} (${c['calf_gender']})'),
+                  subtitle: Text('Date: ${c['calving_date']} | Birth Wt: ${c['birth_weight_kg']} kg'),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// 5. HEALTH, MEDICINE, VACCINATION & DEWORMING SCREEN (With Cost & Push Reminders)
+class HealthVacScreen extends StatefulWidget {
+  const HealthVacScreen({super.key});
+  @override
+  State<HealthVacScreen> createState() => _HealthVacScreenState();
+}
+
+class _HealthVacScreenState extends State<HealthVacScreen> with SingleTickerProviderStateMixin {
+  late TabController _tabCtrl;
+  List<Map<String, dynamic>> _meds = [];
+  List<Map<String, dynamic>> _vacs = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _tabCtrl = TabController(length: 2, vsync: this);
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final db = await DairyDatabase.instance.database;
+    final m = await db.query('medicine_treatment', orderBy: 'id DESC');
+    final v = await db.query('vaccination_deworming', orderBy: 'next_due_date ASC');
+    if (mounted) setState(() { _meds = m; _vacs = v; });
+  }
+
+  void _addMedicineDialog() {
+    final tagCtrl = TextEditingController();
+    final sympCtrl = TextEditingController();
+    final diagCtrl = TextEditingController();
+    final medCtrl = TextEditingController();
+    final doseCtrl = TextEditingController();
+    final costCtrl = TextEditingController(text: '250');
+    final withCtrl = TextEditingController(text: '0');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Log Medicine & Withdrawal'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TagIdScanField(controller: tagCtrl, label: 'Animal Tag ID'),
+              TextField(controller: sympCtrl, decoration: const InputDecoration(labelText: 'Clinical Symptoms')),
+              TextField(controller: diagCtrl, decoration: const InputDecoration(labelText: 'Diagnosis')),
+              TextField(controller: medCtrl, decoration: const InputDecoration(labelText: 'Medicine / Herbal Formula')),
+              TextField(controller: doseCtrl, decoration: const InputDecoration(labelText: 'Dosage & Route')),
+              TextField(controller: costCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Medicine Cost (INR)')),
+              TextField(controller: withCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Milk Withdrawal Days (0 if herbal)')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              if (tagCtrl.text.trim().isEmpty) return;
+              final now = DateTime.now();
+              final fmt = DateFormat('yyyy-MM-dd');
+              final wDays = int.tryParse(withCtrl.text) ?? 0;
+              final safeDate = now.add(Duration(days: wDays));
+              final db = await DairyDatabase.instance.database;
+              final rowId = await db.insert('medicine_treatment', {
+                'date': fmt.format(now),
+                'tag_id': tagCtrl.text.trim(),
+                'symptoms': sympCtrl.text.trim(),
+                'diagnosis': diagCtrl.text.trim(),
+                'medicine_name': medCtrl.text.trim(),
+                'dosage': doseCtrl.text.trim(),
+                'cost_inr': double.tryParse(costCtrl.text) ?? 0,
+                'withdrawal_days': wDays,
+                'safe_milk_date': fmt.format(safeDate),
+              });
+              if (wDays > 0) {
+                await FarmNotificationService.instance.scheduleWithdrawalClearReminder(
+                  baseId: rowId,
+                  tagId: tagCtrl.text.trim(),
+                  medicineName: medCtrl.text.trim(),
+                  safeMilkDate: safeDate,
+                );
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+              _refresh();
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _addVacDialog() {
+    final targetCtrl = TextEditingController(text: 'All Herd');
+    final prodCtrl = TextEditingController(text: 'FMD + HS + BQ');
+    final batchCtrl = TextEditingController();
+    final costCtrl = TextEditingController(text: '400');
+    final intervalCtrl = TextEditingController(text: '180');
+    String type = 'Vaccination';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Log Vaccination / Deworming'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: type,
+                  items: ['Vaccination', 'Deworming'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                  onChanged: (v) => setDlgState(() {
+                    type = v!;
+                    intervalCtrl.text = v == 'Deworming' ? '90' : '180';
+                  }),
+                  decoration: const InputDecoration(labelText: 'Type'),
+                ),
+                TagIdScanField(controller: targetCtrl, label: 'Tag ID or Herd Group'),
+                TextField(controller: prodCtrl, decoration: const InputDecoration(labelText: 'Vaccine / Dewormer Name')),
+                TextField(controller: batchCtrl, decoration: const InputDecoration(labelText: 'Batch Number')),
+                TextField(controller: costCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Total Cost (INR)')),
+                TextField(controller: intervalCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Next Booster Interval (Days)')),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                final now = DateTime.now();
+                final fmt = DateFormat('yyyy-MM-dd');
+                final days = int.tryParse(intervalCtrl.text) ?? 180;
+                final dueDate = now.add(Duration(days: days));
+                final db = await DairyDatabase.instance.database;
+                final rowId = await db.insert('vaccination_deworming', {
+                  'date_given': fmt.format(now),
+                  'tag_or_batch': targetCtrl.text.trim(),
+                  'type': type,
+                  'product_name': prodCtrl.text.trim(),
+                  'batch_no': batchCtrl.text.trim(),
+                  'cost_inr': double.tryParse(costCtrl.text) ?? 0,
+                  'interval_days': days,
+                  'next_due_date': fmt.format(dueDate),
+                });
+                await FarmNotificationService.instance.scheduleHealthDueReminder(
+                  baseId: rowId,
+                  type: type,
+                  productName: prodCtrl.text.trim(),
+                  target: targetCtrl.text.trim(),
+                  dueDate: dueDate,
+                );
+                if (ctx.mounted) Navigator.pop(ctx);
+                _refresh();
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Health, Medicine & Vaccines'),
+        backgroundColor: const Color(0xFF1B4332),
+        foregroundColor: Colors.white,
+        bottom: TabBar(controller: _tabCtrl, labelColor: Colors.white, unselectedLabelColor: Colors.white70, tabs: const [Tab(text: 'Treatments'), Tab(text: 'Vaccine / Deworm')]),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _tabCtrl.index == 0 ? _addMedicineDialog() : _addVacDialog(),
+        child: const Icon(Icons.add),
+      ),
+      body: TabBarView(
+        controller: _tabCtrl,
+        children: [
+          ListView.builder(
+            itemCount: _meds.length,
+            itemBuilder: (_, i) {
+              final m = _meds[i];
+              return Card(
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: ListTile(
+                  title: Text('${m['date']} — Tag ${m['tag_id']}: ${m['diagnosis']} (₹${m['cost_inr']})'),
+                  subtitle: Text('Rx: ${m['medicine_name']} (${m['dosage']})\nSafe Milk Date: ${m['safe_milk_date']}'),
+                ),
+              );
+            },
+          ),
+          ListView.builder(
+            itemCount: _vacs.length,
+            itemBuilder: (_, i) {
+              final v = _vacs[i];
+              return Card(
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: ListTile(
+                  title: Text('${v['type']}: ${v['product_name']} (${v['tag_or_batch']}) — ₹${v['cost_inr']}'),
+                  subtitle: Text('Given: ${v['date_given']} | Next Due: ${v['next_due_date']}'),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// 6. DAILY & MONTHLY PROFIT & LOSS (P&L) SCREEN
+class ProfitLossScreen extends StatefulWidget {
+  const ProfitLossScreen({super.key});
+  @override
+  State<ProfitLossScreen> createState() => _ProfitLossScreenState();
+}
+
+class _ProfitLossScreenState extends State<ProfitLossScreen> {
+  String _period = 'This Month';
+  Map<String, dynamic>? _report;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  String _getStartDate() {
+    final now = DateTime.now();
+    final fmt = DateFormat('yyyy-MM-dd');
+    if (_period == 'Today') return fmt.format(now);
+    if (_period == 'Last 7 Days') return fmt.format(now.subtract(const Duration(days: 7)));
+    if (_period == 'This Month') return fmt.format(DateTime(now.year, now.month, 1));
+    return '2000-01-01';
+  }
+
+  Future<void> _load() async {
+    final data = await DairyDatabase.instance.getProfitLossReport(_getStartDate());
+    if (mounted) setState(() => _report = data);
+  }
+
+  void _editMilkRateDialog() {
+    final rateCtrl = TextEditingController(text: '${_report?['rate'] ?? 55.0}');
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Set Milk Sale Rate (₹ / Liter)'),
+        content: TextField(
+          controller: rateCtrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Selling Price per Liter (INR)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final r = double.tryParse(rateCtrl.text) ?? 55.0;
+              await DairyDatabase.instance.setMilkRate(r);
+              if (ctx.mounted) Navigator.pop(ctx);
+              _load();
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final netProfit = (_report?['net_profit'] ?? 0.0) as double;
+    final isProfit = netProfit >= 0;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Farm Profit & Loss'),
+        backgroundColor: const Color(0xFF1B4332),
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit),
+            tooltip: 'Edit Milk Rate (₹/L)',
+            onPressed: _editMilkRateDialog,
+          ),
+        ],
+      ),
+      body: _report == null
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'Today', label: Text('Today')),
+                    ButtonSegment(value: 'Last 7 Days', label: Text('7 Days')),
+                    ButtonSegment(value: 'This Month', label: Text('Month')),
+                    ButtonSegment(value: 'All Time', label: Text('All')),
+                  ],
+                  selected: {_period},
+                  onSelectionChanged: (s) {
+                    setState(() => _period = s.first);
+                    _load();
+                  },
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: isProfit ? Colors.green.shade50 : Colors.red.shade50,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: isProfit ? Colors.green.shade400 : Colors.red.shade400),
+                  ),
+                  child: Column(
+                    children: [
+                      Text('NET OPERATING ${isProfit ? "PROFIT" : "LOSS"} ($_period)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 6),
                       Text(
-                        'CONCERNED DOCTOR / VET',
-                        style: TextStyle(
-                          color: Color(0xFFBBF7D0),
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                        ),
+                        '₹${netProfit.toStringAsFixed(0)}',
+                        style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: isProfit ? Colors.green.shade900 : Colors.red.shade900),
                       ),
-                      SizedBox(height: 2),
-                      Text(
-                        kConcernedVet,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      const SizedBox(height: 4),
+                      Text('Milk Rate: ₹${_report!['rate']}/L  |  Production Cost: ₹${(_report!['cost_per_liter'] as double).toStringAsFixed(1)}/L', style: const TextStyle(fontSize: 12)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.water_drop, color: Colors.blue),
+                        title: const Text('Saleable Milk Revenue'),
+                        subtitle: Text('${_report!['saleable_milk']} L sold (${_report!['discarded_milk']} L blocked due to withdrawal)'),
+                        trailing: Text('+ ₹${(_report!['revenue'] as double).toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green, fontSize: 15)),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.grass, color: Colors.orange),
+                        title: const Text('Feed & Ration Cost'),
+                        trailing: Text('- ₹${(_report!['feed_cost'] as double).toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 15)),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.medical_services, color: Colors.purple),
+                        title: const Text('Medicine, Vaccine & Deworming Cost'),
+                        trailing: Text('- ₹${(_report!['med_cost'] as double).toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.red, fontSize: 15)),
                       ),
                     ],
                   ),
                 ),
-                FancyGradientButton(
-                  label: '+ Add Med',
-                  icon: Icons.add_rounded,
-                  compact: true,
-                  colors: const [Color(0xFFDC2626), Color(0xFF991B1B)],
-                  onPressed: _showAddHealthDialog,
-                ),
+                const SizedBox(height: 16),
+                const Text('Recent Daily Breakdown (Milk Revenue vs. Feed)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                if ((_report!['daily_breakdown'] as List).isEmpty)
+                  const Card(child: ListTile(title: Text('No milk/feed records in this date range yet.')))
+                else
+                  ...(_report!['daily_breakdown'] as List).map((row) {
+                    final double rev = (row['saleable_liters'] as num).toDouble() * (_report!['rate'] as double);
+                    final double feed = (row['feed_cost'] as num).toDouble();
+                    final double diff = rev - feed;
+                    return Card(
+                      child: ListTile(
+                        title: Text('${row['date']} — ${row['saleable_liters']} L Saleable'),
+                        subtitle: Text('Rev: ₹${rev.toStringAsFixed(0)} | Feed: ₹${feed.toStringAsFixed(0)}'),
+                        trailing: Text(
+                          '${diff >= 0 ? "+" : ""}₹${diff.toStringAsFixed(0)}',
+                          style: TextStyle(fontWeight: FontWeight.bold, color: diff >= 0 ? Colors.green.shade800 : Colors.red),
+                        ),
+                      ),
+                    );
+                  }),
               ],
             ),
-          ),
-          Expanded(
-            child: _healthLogs.isEmpty
-                ? const Center(child: Text('No medication records yet. Tap "+ Add Med" above.'))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(14),
-                    itemCount: _healthLogs.length,
-                    itemBuilder: (ctx, i) {
-                      final h = _healthLogs[i];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.vaccines_rounded, color: Color(0xFFDC2626)),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      '${h['medicine_name']} • Tag: ${h['tag_id']}',
-                                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                                    ),
-                                  ),
-                                  Text(h['date'] ?? '', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Text('Type: ${h['record_type']} | Dosage: ${h['dosage']}'),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Concerned Doctor / Vet: ${h['vet_name'] ?? kConcernedVet}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF14532D),
-                                  fontSize: 13,
-                                ),
-                              ),
-                              if ((h['next_due_date'] ?? '').toString().isNotEmpty)
-                                Text(
-                                  'Next Due / Follow-up: ${h['next_due_date']}',
-                                  style: const TextStyle(color: Color(0xFFB45309), fontWeight: FontWeight.w600, fontSize: 12.5),
-                                ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class FinanceTab extends StatefulWidget {
-  const FinanceTab({super.key});
-
-  @override
-  State<FinanceTab> createState() => _FinanceTabState();
-}
-
-class _FinanceTabState extends State<FinanceTab> {
-  List> _txns = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh();
-  }
-
-  Future<void> _refresh() async {
-    final list = await DairyDatabase.instance.getTransactions();
-    if (mounted) setState(() => _txns = list);
-  }
-
-  void _showAddTxnDialog() {
-    final descCtrl = TextEditingController();
-    final amtCtrl = TextEditingController();
-    String type = 'Expense';
-    String category = 'Veterinary & Medicine';
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('Add Income / Expense Entry', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: type,
-                decoration: const InputDecoration(labelText: 'Transaction Type'),
-                items: ['Income', 'Expense'].map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-                onChanged: (v) => setModalState(() => type = v!),
-              ),
-              const SizedBox(height: 10),
-              TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Description')),
-              const SizedBox(height: 10),
-              TextField(
-                controller: amtCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Amount (₹)'),
-              ),
-              const SizedBox(height: 16),
-              FancyGradientButton(
-                label: 'Save Entry',
-                icon: Icons.account_balance_wallet_rounded,
-                onPressed: () async {
-                  final amt = double.tryParse(amtCtrl.text.trim()) ?? 0;
-                  if (amt <= 0 || descCtrl.text.trim().isEmpty) return;
-                  await DairyDatabase.instance.insertTransaction({
-                    'date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
-                    'type': type,
-                    'category': category,
-                    'description': descCtrl.text.trim(),
-                    'amount': amt,
-                  });
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _refresh();
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FarmScreenBackground(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: FancyGradientButton(
-                label: 'Add Entry',
-                icon: Icons.add_rounded,
-                compact: true,
-                onPressed: _showAddTxnDialog,
-              ),
-            ),
-          ),
-          Expanded(
-            child: _txns.isEmpty
-                ? const Center(child: Text('No transactions recorded yet.'))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(14),
-                    itemCount: _txns.length,
-                    itemBuilder: (ctx, i) {
-                      final t = _txns[i];
-                      final isIncome = t['type'] == 'Income';
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: isIncome ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
-                            child: Icon(
-                              isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
-                              color: isIncome ? const Color(0xFF15803D) : const Color(0xFFDC2626),
-                            ),
-                          ),
-                          title: Text(t['description'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text('${t['date']} • ${t['category']}'),
-                          trailing: Text(
-                            '${isIncome ? '+' : '-'}₹${(t['amount'] as num).toStringAsFixed(0)}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                              color: isIncome ? const Color(0xFF15803D) : const Color(0xFFDC2626),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
     );
   }
 }
