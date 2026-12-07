@@ -1,16 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'db/dairy_database.dart';
-import 'services/batch_qr_pdf_service.dart';
-import 'services/notification_service.dart';
-import 'widgets/qr_scanner_widgets.dart';
 
 const String kDeveloperName = 'Mohammad Abid Akhoon';
 const String kConcernedVet = 'Dr. Mohammad Abid Akhoon';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await NotificationService.instance.init();
   runApp(const FriendsModernDairyApp());
 }
 
@@ -31,7 +28,7 @@ class FriendsModernDairyApp extends StatelessWidget {
           surface: const Color(0xFFF6FAF7),
         ),
         fontFamily: 'Roboto',
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           elevation: 4,
           shadowColor: const Color(0xFF14532D).withOpacity(0.14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -59,7 +56,6 @@ class FriendsModernDairyApp extends StatelessWidget {
   }
 }
 
-/// Reusable Fancy Gradient Pill Button
 class FancyGradientButton extends StatelessWidget {
   final String label;
   final IconData icon;
@@ -128,7 +124,6 @@ class FancyGradientButton extends StatelessWidget {
   }
 }
 
-/// Reusable Textured Pasture Screen Background
 class FarmScreenBackground extends StatelessWidget {
   final Widget child;
   final List<Color> gradientColors;
@@ -222,10 +217,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
               style: TextStyle(fontSize: 13.5, height: 1.4),
             ),
             Divider(height: 22),
-            Text(
-              'Developer:',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
-            ),
+            Text('Developer:', style: TextStyle(fontSize: 12, color: Colors.black54)),
             Text(
               kDeveloperName,
               style: TextStyle(
@@ -235,10 +227,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
               ),
             ),
             SizedBox(height: 10),
-            Text(
-              'Concerned Doctor / Vet:',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
-            ),
+            Text('Concerned Doctor / Vet:', style: TextStyle(fontSize: 12, color: Colors.black54)),
             Text(
               kConcernedVet,
               style: TextStyle(
@@ -385,9 +374,6 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   }
 }
 
-// ============================================================================
-// 1. DASHBOARD TAB
-// ============================================================================
 class DashboardTab extends StatefulWidget {
   final ValueChanged<int> onNavigate;
   const DashboardTab({super.key, required this.onNavigate});
@@ -447,30 +433,50 @@ class _DashboardTabState extends State<DashboardTab> {
     }
   }
 
-  Future<void> _scanQuickLookup() async {
-    final tag = await Navigator.push<String>(
-      context,
-      MaterialPageRoute(builder: (_) => const QrTagScannerPage(title: 'Scan Cow / Calf QR Tag')),
-    );
-    if (tag == null || !mounted) return;
-    final animal = await DairyDatabase.instance.getAnimalByTag(tag);
-    if (!mounted) return;
+  Future<void> _lookupTagDialog() async {
+    final ctrl = TextEditingController();
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(animal != null ? '${animal['name']} (${animal['tag_id']})' : 'Tag: $tag'),
-        content: animal != null
-            ? Text(
-                'Breed: ${animal['breed']}\nCategory: ${animal['category']}\nStatus: ${animal['status']}\nNotes: ${animal['notes'] ?? '-'}',
-              )
-            : const Text('No animal registered with this QR tag yet. Add it in the Herd tab.'),
+        title: const Text('Lookup Ear Tag ID'),
+        content: TextField(
+          controller: ctrl,
+          decoration: const InputDecoration(labelText: 'Enter Tag ID (e.g. FMD-01)'),
+        ),
         actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FancyGradientButton(
-            label: 'OK',
-            icon: Icons.check,
+            label: 'Find',
+            icon: Icons.search_rounded,
             compact: true,
-            onPressed: () => Navigator.pop(context),
+            onPressed: () async {
+              final tag = ctrl.text.trim();
+              Navigator.pop(ctx);
+              if (tag.isEmpty || !mounted) return;
+              final animal = await DairyDatabase.instance.getAnimalByTag(tag);
+              if (!mounted) return;
+              showDialog(
+                context: context,
+                builder: (_) => AlertDialog(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  title: Text(animal != null ? '${animal['name']} (${animal['tag_id']})' : 'Tag: $tag'),
+                  content: Text(
+                    animal != null
+                        ? 'Breed: ${animal['breed']}\nCategory: ${animal['category']}\nStatus: ${animal['status']}\nNotes: ${animal['notes'] ?? '-'}'
+                        : 'No animal found with tag "$tag".',
+                  ),
+                  actions: [
+                    FancyGradientButton(
+                      label: 'OK',
+                      icon: Icons.check,
+                      compact: true,
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -485,7 +491,6 @@ class _DashboardTabState extends State<DashboardTab> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Hero Banner Card
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -567,8 +572,6 @@ class _DashboardTabState extends State<DashboardTab> {
               ),
             ),
             const SizedBox(height: 16),
-
-            // KPI Metric Cards Grid
             GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
@@ -584,8 +587,6 @@ class _DashboardTabState extends State<DashboardTab> {
               ],
             ),
             const SizedBox(height: 18),
-
-            // Fancy Quick Action Buttons
             const Text(
               'Quick Farm Actions',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF14532D)),
@@ -596,10 +597,10 @@ class _DashboardTabState extends State<DashboardTab> {
               runSpacing: 10,
               children: [
                 FancyGradientButton(
-                  label: 'Scan Ear-Tag QR',
-                  icon: Icons.qr_code_scanner_rounded,
+                  label: 'Find Ear Tag',
+                  icon: Icons.qr_code_2_rounded,
                   colors: const [Color(0xFF15803D), Color(0xFF065F46)],
-                  onPressed: _scanQuickLookup,
+                  onPressed: _lookupTagDialog,
                 ),
                 FancyGradientButton(
                   label: 'Log Feeding',
@@ -622,8 +623,6 @@ class _DashboardTabState extends State<DashboardTab> {
               ],
             ),
             const SizedBox(height: 22),
-
-            // Developer Signature Footer Badge
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
@@ -684,9 +683,6 @@ class _DashboardTabState extends State<DashboardTab> {
   }
 }
 
-// ============================================================================
-// 2. HERD TAB
-// ============================================================================
 class HerdTab extends StatefulWidget {
   const HerdTab({super.key});
 
@@ -714,7 +710,6 @@ class _HerdTabState extends State<HerdTab> {
     final notesCtrl = TextEditingController();
     String breed = 'Holstein Friesian (HF)';
     String category = 'Milking Cow';
-    String status = 'Healthy / Active';
 
     showModalBottomSheet(
       context: context,
@@ -765,7 +760,7 @@ class _HerdTabState extends State<HerdTab> {
                       'breed': breed,
                       'category': category,
                       'dob': DateFormat('yyyy-MM-dd').format(DateTime.now()),
-                      'status': status,
+                      'status': 'Healthy / Active',
                       'notes': notesCtrl.text.trim(),
                     });
                     if (ctx.mounted) Navigator.pop(ctx);
@@ -783,77 +778,58 @@ class _HerdTabState extends State<HerdTab> {
   @override
   Widget build(BuildContext context) {
     return FarmScreenBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FancyGradientButton(
-                      label: 'Add Animal',
-                      icon: Icons.add_circle_outline_rounded,
-                      compact: true,
-                      onPressed: _showAddAnimalDialog,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FancyGradientButton(
-                      label: 'Print QR Sheet',
-                      icon: Icons.picture_as_pdf_rounded,
-                      compact: true,
-                      colors: const [Color(0xFF0284C7), Color(0xFF1E3A8A)],
-                      onPressed: () async {
-                        if (_animals.isEmpty) return;
-                        await BatchQrPdfService.generateAndShareBatchPdf(_animals);
-                      },
-                    ),
-                  ),
-                ],
-              ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Herd Directory (${_animals.length})',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF14532D)),
+                ),
+                FancyGradientButton(
+                  label: 'Add Animal',
+                  icon: Icons.add_circle_outline_rounded,
+                  compact: true,
+                  onPressed: _showAddAnimalDialog,
+                ),
+              ],
             ),
-            Expanded(
-              child: _animals.isEmpty
-                  ? const Center(child: Text('No animals registered yet. Tap "Add Animal" above.'))
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(14),
-                      itemCount: _animals.length,
-                      itemBuilder: (ctx, i) {
-                        final a = _animals[i];
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: const Color(0xFFDCFCE7),
-                              child: const Icon(Icons.pets_rounded, color: Color(0xFF14532D)),
-                            ),
-                            title: Text('${a['name']} • ${a['tag_id']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                            subtitle: Text('${a['breed']} | ${a['category']}'),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.qr_code_2_rounded, color: Color(0xFF15803D), size: 28),
-                              onPressed: () => showDialog(
-                                context: context,
-                                builder: (_) => AnimalQrTagDialog(tagId: a['tag_id'], animalName: a['name']),
-                              ),
-                            ),
+          ),
+          Expanded(
+            child: _animals.isEmpty
+                ? const Center(child: Text('No animals registered yet. Tap "Add Animal" above.'))
+                : ListView.builder(
+                    padding: const EdgeInsets.all(14),
+                    itemCount: _animals.length,
+                    itemBuilder: (ctx, i) {
+                      final a = _animals[i];
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            backgroundColor: Color(0xFFDCFCE7),
+                            child: Icon(Icons.pets_rounded, color: Color(0xFF14532D)),
                           ),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
+                          title: Text('${a['name']} • ${a['tag_id']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: Text('${a['breed']} | ${a['category']}'),
+                          trailing: Text(
+                            a['status'] ?? 'Active',
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF15803D), fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ============================================================================
-// 3. MILK PRODUCTION TAB
-// ============================================================================
 class MilkTab extends StatefulWidget {
   const MilkTab({super.key});
 
@@ -1016,9 +992,6 @@ class _MilkTabState extends State<MilkTab> {
   }
 }
 
-// ============================================================================
-// 4. FEEDING RECORDS TAB (Brand Name, Grade, Type, Package Size, Qty & Cost)
-// ============================================================================
 class FeedTab extends StatefulWidget {
   const FeedTab({super.key});
 
@@ -1296,9 +1269,6 @@ class _FeedTabState extends State<FeedTab> {
   }
 }
 
-// ============================================================================
-// 5. HEALTH & MEDICATION TAB (Concerned Doctor / Vet: Dr. Mohammad Abid Akhoon)
-// ============================================================================
 class HealthTab extends StatefulWidget {
   const HealthTab({super.key});
 
@@ -1396,7 +1366,7 @@ class _HealthTabState extends State<HealthTab> {
                 ),
                 const SizedBox(height: 14),
                 FancyGradientButton(
-                  label: 'Save Medication & Set Reminder',
+                  label: 'Save Medication Record',
                   icon: Icons.verified_user_rounded,
                   colors: const [Color(0xFFDC2626), Color(0xFF991B1B)],
                   onPressed: () async {
@@ -1416,13 +1386,6 @@ class _HealthTabState extends State<HealthTab> {
                       'notes': notesCtrl.text.trim(),
                     });
 
-                    await NotificationService.instance.scheduleReminder(
-                      id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-                      title: 'Vet Follow-Up: ${tagCtrl.text.trim()}',
-                      body: '$recType (${medCtrl.text.trim()}) • Concerned Vet: $vetName',
-                      scheduledDate: nextDue,
-                    );
-
                     if (ctx.mounted) Navigator.pop(ctx);
                     _refresh();
                   },
@@ -1441,7 +1404,6 @@ class _HealthTabState extends State<HealthTab> {
       gradientColors: const [Color(0xFFFEE2E2), Color(0xFFFFFBFB), Color(0xFFF6FAF7)],
       child: Column(
         children: [
-          // Prominent Concerned Doctor / Vet Banner Card
           Container(
             margin: const EdgeInsets.fromLTRB(14, 14, 14, 6),
             padding: const EdgeInsets.all(14),
@@ -1563,9 +1525,6 @@ class _HealthTabState extends State<HealthTab> {
   }
 }
 
-// ============================================================================
-// 6. P&L FINANCE TAB
-// ============================================================================
 class FinanceTab extends StatefulWidget {
   const FinanceTab({super.key});
 
