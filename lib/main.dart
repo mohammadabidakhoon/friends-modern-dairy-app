@@ -430,8 +430,7 @@ class _HerdScreenState extends State<HerdScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No animals in herd to print QR tags for.')));
       return;
     }
-    await BatchQrPdfService.printOrShareAllEarTags(_animals.cast>());
-  }
+    await BatchQrPdfService.printOrShareAllEarTags(_animals.map((e) => (e as Map).cast()).toList();
 
   Future<void> _deleteAnimal(Map animal) async {
     final tagId = (animal['tag_id'] ?? '').toString();
