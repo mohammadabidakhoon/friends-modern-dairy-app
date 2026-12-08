@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "621631501011",
+    "project_id": "friends-modern-dairy",
+    "storage_bucket": "friends-modern-dairy.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:621631501011:android:88ad4ba60b3fbf9d3d9a26",
+        "android_client_info": {
+          "package_name": "com.mohammadabid.friends_modern_dairy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDh6TW-Tro7WZlVmzIUTrDRzGvuXrjVs08"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
