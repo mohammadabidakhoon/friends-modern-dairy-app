@@ -1,0 +1,183 @@
+name: Build Friends Modern Dairy APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: 'stable'
+
+      - name: Create Android project files
+        run: flutter create --platforms=android --project-name friends_modern_dairy_app .
+
+      - name: Configure Firebase google-services.json and Android package ID
+        run: |
+          python3 - <<'EOF'
+          import os, glob, re, shutil
+
+          src_json = "google-services.json"
+          if not os.path.exists(src_json):
+              for alt in ["google-services.json.txt", "android/app/google-services.json"]:
+                  if os.path.exists(alt):
+                      src_json = alt
+                      break
+
+          if not os.path.exists(src_json):
+              raise FileNotFoundError("google-services.json not found in repository root")
+
+          os.makedirs("android/app", exist_ok=True)
+          shutil.copyfile(src_json, "android/app/google-services.json")
+
+          target_app_id = "com.mohammadabid.friends_modern_dairy"
+          gms_version = "4.4.2"
+
+          # Update applicationId / namespace in app build gradle files
+          for path in glob.glob("android/app/build.gradle*"):
+              with open(path, "r", encoding="utf-8") as f:
+                  text = f.read()
+              text = re.sub(r'(applicationId\s*=\s*)"[^"]+"', rf'\1"{target_app_id}"', text)
+              text = re.sub(r'(applicationId\s+['"])[^'"\s]+(['"])', rf'\1{target_app_id}\2', text)
+              text = re.sub(r'(namespace\s*=\s*)"[^"]+"', rf'\1"{target_app_id}"', text)
+              text = re.sub(r'(namespace\s+['"])[^'"\s]+(['"])', rf'\1{target_app_id}\2', text)
+
+              if path.endswith(".kts"):
+                  if "com.google.gms.google-services" not in text:
+                      if "plugins {" in text:
+                          text = text.replace(
+                              "plugins {",
+                              f'plugins {{\n    id("com.google.gms.google-services") version "{gms_version}" apply false',
+                              1,
+                          )
+                      else:
+                          text += f'\nplugins {{\n    id("com.google.gms.google-services") version "{gms_version}" apply false\n}}\n'
+              else:
+                  if "com.google.gms.google-services" not in text:
+                      if "plugins {" in text:
+                          text = text.replace(
+                              "plugins {",
+                              f"plugins {{\n    id 'com.google.gms.google-services' version '{gms_version}' apply false",
+                              1,
+                          )
+                      else:
+                          text += f"\napply plugin: 'com.google.gms.google-services'\n"
+
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(text)
+
+          # Ensure root build.gradle / build.gradle.kts has google-services plugin/classpath
+          for path in glob.glob("android/build.gradle*"):
+              with open(path, "r", encoding="utf-8") as f:
+                  text = f.read()
+              if path.endswith(".kts"):
+                  if "com.google.gms.google-services" not in text and "plugins {" in text:
+                      text = text.replace(
+                          "plugins {",
+                          f'plugins {{\n    id("com.google.gms.google-services") version "{gms_version}" apply false',
+                          1,
+                      )
+              else:
+                  if "com.google.gms:google-services" not in text and "dependencies {" in text:
+                      text = text.replace(
+                          "dependencies {",
+                          f"dependencies {{\n        classpath 'com.google.gms:google-services:{gms_version}'",
+                          1,
+                      )
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(text)
+
+          # Apply google-services plugin in settings.gradle / settings.gradle.kts if declarative plugins are used
+          for path in glob.glob("android/settings.gradle*"):
+              with open(path, "r", encoding="utf-8") as f:
+                  text = f.read()
+              if path.endswith(".kts") and "com.google.gms.google-services" not in text and "plugins {" in text:
+                  text = text.replace(
+                      "plugins {",
+                      f'plugins {{\n    id("com.google.gms.google-services") version "{gms_version}" apply false',
+                      1,
+                  )
+              elif not path.endswith(".kts") and "com.google.gms.google-services" not in text and "plugins {" in text:
+                  text = text.replace(
+                      "plugins {",
+                      f"plugins {{\n    id 'com.google.gms.google-services' version '{gms_version}' apply false",
+                      1,
+                  )
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(text)
+
+          print("Configured google-services.json and applicationId:", target_app_id)
+          EOF
+
+      - name: Update Kotlin plugin version for modern dependencies
+        run: |
+          python3 - <<'EOF'
+          import re, glob
+
+          for path in glob.glob("android/**/settings.gradle*", recursive=True) + glob.glob("android/**/build.gradle*", recursive=True):
+              with open(path, "r", encoding="utf-8") as f:
+                  text = f.read()
+              updated = re.sub(
+                  r'(id\s*[\(\s]*['"]org\.jetbrains\.kotlin\.android['"]\s*version\s*['"])[^'"]+(['"])',
+                  r'\g<1>1.9.24\2',
+                  text,
+              )
+              updated = re.sub(
+                  r'(ext\.kotlin_version\s*=\s*['"])[^'"]+(['"])',
+                  r'\g<1>1.9.24\2',
+                  updated,
+              )
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(updated)
+          EOF
+
+      - name: Enable camera and notification permissions in AndroidManifest.xml
+        run: |
+          python3 - <<'EOF'
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              content = f.read()
+
+          perms = [
+              '<uses-permission android:name="android.permission.INTERNET" />',
+              '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
+              '<uses-permission android:name="android.permission.CAMERA" />',
+              '<uses-feature android:name="android.hardware.camera" android:required="false" />',
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
+              '<uses-permission android:name="android.permission.WAKE_LOCK" />',
+          ]
+          for p in perms:
+              if p not in content:
+                  content = content.replace("<application", p + "\n    <application", 1)
+
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              f.write(content)
+          EOF
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Friends-Modern-Dairy-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
