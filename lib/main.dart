@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:csv/csv.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:sqflite/sqflite.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'db/dairy_database.dart';
@@ -49,7 +50,7 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _selectedIndex = 0;
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _activitySub;
+  StreamSubscription<QuerySnapshot>>? _activitySub;
   String? _lastSeenActivityId;
   bool _initialActivityLoaded = false;
 
@@ -337,7 +338,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(height: 18),
                   const Text('Recent Partner Updates (Live Cloud Feed)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1B4332))),
                   const SizedBox(height: 6),
-                  StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  StreamBuilder<QuerySnapshot>>(
                     stream: DairyDatabase.instance.watchActivityFeed(limit: 4),
                     builder: (context, snapshot) {
                       if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
@@ -459,7 +460,7 @@ class HerdScreen extends StatefulWidget {
 }
 
 class _HerdScreenState extends State<HerdScreen> {
-  List<Map<String, dynamic>> _animals = [];
+  List> _animals = [];
 
   @override
   void initState() {
@@ -693,8 +694,8 @@ class MilkFeedScreen extends StatefulWidget {
 
 class _MilkFeedScreenState extends State<MilkFeedScreen> with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
-  List<Map<String, dynamic>> _milkLogs = [];
-  List<Map<String, dynamic>> _feedLogs = [];
+  List> _milkLogs = [];
+  List> _feedLogs = [];
 
   @override
   void initState() {
@@ -928,8 +929,8 @@ class BreedingCalvingScreen extends StatefulWidget {
 
 class _BreedingCalvingScreenState extends State<BreedingCalvingScreen> with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
-  List<Map<String, dynamic>> _aiLogs = [];
-  List<Map<String, dynamic>> _calvingLogs = [];
+  List> _aiLogs = [];
+  List> _calvingLogs = [];
 
   @override
   void initState() {
@@ -1207,8 +1208,8 @@ class HealthVacScreen extends StatefulWidget {
 
 class _HealthVacScreenState extends State<HealthVacScreen> with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
-  List<Map<String, dynamic>> _meds = [];
-  List<Map<String, dynamic>> _vacs = [];
+  List> _meds = [];
+  List> _vacs = [];
 
   @override
   void initState() {
@@ -1422,8 +1423,7 @@ class _HealthVacScreenState extends State<HealthVacScreen> with SingleTickerProv
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: ListTile(
                   title: Text('${m['date']} — Tag ${m['tag_id']}: ${m['diagnosis']} (₹${m['cost_inr']})'),
-                  subtitle: Text('Rx: ${m['medicine_name']} (${m['dosage']})
-Safe Milk Date: ${m['safe_milk_date']}'),
+                  subtitle: Text("Rx: ${m['medicine_name']} (${m['dosage']})\nSafe Milk Date: ${m['safe_milk_date']}"),
                   trailing: IconButton(
                     icon: const Icon(Icons.edit, color: Colors.blueGrey),
                     tooltip: 'Edit Treatment Entry',
